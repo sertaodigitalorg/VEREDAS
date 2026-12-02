@@ -32,3 +32,7 @@
 - Custom agents in `.github/agents` and skills in `.github/skills` must keep only their task-specific guidance and inherit common product rules from this shared file.
 - When a new common rule is introduced, update the relevant agent or skill only if its description, workflow, or constraints must explicitly reflect that shared rule for discovery or execution.
 - Avoid duplicating the same global rule in multiple files unless the repetition is necessary to prevent operational mistakes in a specialized workflow.
+
+## SDKA bootstrap
+
+Read and apply [AGENTS.md](../AGENTS.md) before work; preserve the local operational rules above. Resolve product Skill activation through the SDKA index.
