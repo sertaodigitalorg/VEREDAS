@@ -44,7 +44,7 @@ Data: 2026-12-02. Estado: proposta técnica para revisão; gate de execução pe
 - PWA: configuração de endpoints por ambiente, HTTPS, modo motorista e dispositivo vinculado; autenticação individual em ambos. Foto motorista no início, foto veículo no modo motorista, GPS início/fim. Foto final e odômetro são propostas.
 - Offline: ordem de chegada online; reserva offline provisória e devolução pendente são propostas sujeitas a homologação; não liberar veículo antes de reconciliação autoritativa. Não declarar embarque escolar offline entregue.
 - Evidências: armazenamento privado persistente, autorização por recurso, limites de upload, validação de conteúdo, retenção municipal, backups e auditoria. Sem reconhecimento facial obrigatório.
-- Produção: Nginx HTTPS, Core, PostgreSQL e PWA; Redis/MQTT apenas conforme dependências validadas; remover dependência obrigatória de Ollama no perfil MVP, pgAdmin não público, APP_ENV prod, secrets externos e sem fixtures demo. Brasil Cloud e separação e-SUS a confirmar.
+- Produção: Nginx HTTPS, Core, PostgreSQL e PWA. Redis/MQTT conforme dependências validadas. Perfil MVP sem dependência obrigatória de Ollama, com pgAdmin fora da rede pública, APP_ENV prod, segredos externos e sem fixtures demo. Marizópolis usará a Brasil Cloud. A separação do e-SUS segue em validação. Consulte a [governança de publicação](governanca-publicacao.md) para os gatilhos por ambiente.
 
 ## Gate de execução obrigatório
 
@@ -58,7 +58,7 @@ Data: 2026-12-02. Estado: proposta técnica para revisão; gate de execução pe
 
 ## Cross-Layer Impact Check
 
-Propostas de autorização, offline, dispositivo e geofencing podem afetar comportamento funcional. Não alterar MASTER funcional sem aprovação; após revisão sincronizar Drive, manuais e GPT_SOURCE ou registrar PENDING_SYNC. Skill permanece inactive até evidências e revisão exigidas. Não há autorização para deploy ou merge automático.
+Propostas de autorização, offline, dispositivo e geofencing podem afetar comportamento funcional. Após revisão, sincronizar Drive, manuais e GPT_SOURCE conforme a autoridade de escrita ou registrar PENDING_SYNC. A Skill permanece inactive até as evidências e a revisão exigidas. A autorização para CD automático se limita à homologação conforme a [governança de publicação](governanca-publicacao.md). O merge continua sujeito ao fluxo de revisão.
 
 ## Sequência
 

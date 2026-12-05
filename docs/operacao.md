@@ -4,6 +4,8 @@
 
 Centralizar a operacao conjunta das stacks Core, Edge e VEREDAS-PWA quando o assunto ultrapassa o contexto de um pacote isolado.
 
+Para publicações remotas, consulte a [governança de publicação e ambientes](governanca-publicacao.md).
+
 ## Comandos da raiz
 
 Use na raiz `c:/VEREDAS`:

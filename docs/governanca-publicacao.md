@@ -1,0 +1,31 @@
+# Governança de publicação do VEREDAS
+
+Diretriz definida em 4 de dezembro de 2026. A implementação dos mecanismos de publicação segue no [gate técnico do MVP](technical-decision-gate-mvp-1.0.md) e na [issue #2](https://github.com/sertaodigitalorg/VEREDAS/issues/2).
+
+| Contexto | Origem | Publicação |
+| --- | --- | --- |
+| Homologação controlada | Branch de integração dedicada, com nome `homologacao` proposto | CI/CD automático no iContainer, seguindo o padrão operacional do Mandacaru, após aprovação dos checks |
+| Versão produtiva oficial | `main` do VEREDAS | Referência para quem opera uma instância própria |
+| Produção de Marizópolis | Versão escolhida da `main` oficial ou de um fork aprovado pelos responsáveis municipais | Atualização e retorno de versão acionados manualmente pela equipe autorizada, na Brasil Cloud |
+
+## Homologação no iContainer
+
+Cada atualização na branch de integração deve validar a revisão completa, incluindo os commits dos submódulos fixados. Após sucesso no CI, o CD publica os artefatos dessa mesma revisão e roda os testes de fumaça em HTTPS. Publicações concorrentes devem ser serializadas. Uma falha no CI bloqueia a publicação. Uma falha na implantação ou no teste de fumaça deve ser registrada no resultado do pipeline.
+
+No iContainer, usar projeto Compose, rotas, portas locais, credenciais, volumes e banco próprios do VEREDAS. Aplicar o padrão de proxy HTTPS do Mandacaru com serviços HTTP atrás do proxy e banco em rede privada. Usar dados sintéticos nos testes controlados.
+
+## Atualização manual em Marizópolis
+
+1. O responsável municipal escolhe quando atualizar e registra a origem e o commit da versão desejada. Uma tag pode identificar a versão, desde que seja resolvida para um commit. Para um fork, registrar o repositório, a revisão aprovada e a procedência das imagens. Um push ou merge na `main` ou no fork apenas disponibiliza a revisão para seleção.
+2. Antes de trocar a versão, conferir os artefatos da candidata e gravar um manifesto com os commits, as identidades imutáveis das imagens e a configuração operacional correspondente. Preservar o manifesto, a configuração e as imagens da última versão validada durante a publicação e a janela de retorno. Manter os segredos no host, em armazenamento restrito.
+3. Validar o acesso às imagens anterior e candidata e a compatibilidade do banco e dos arquivos persistentes. Se houver mudança de esquema ou formato, verificar backup e recuperação antes da troca e registrar como recuperar a versão anterior com os dados consistentes.
+4. Acionar a publicação manual, com as imagens fixadas no manifesto da candidata. Testar HTTPS, saúde do Core e os fluxos de login e acesso às PWAs incluídas. Registrar a versão como ativa após a validação.
+5. Se a publicação ou a validação falhar, o responsável municipal aciona o retorno com o manifesto anterior e repete os testes de fumaça. Se houve mudança incompatível de esquema ou de dados, executar o procedimento de recuperação validado para essa mudança junto com o retorno das imagens. Registrar o resultado e a versão efetivamente ativa.
+
+Na primeira instalação, registrar a ausência de release anterior. Em caso de falha antes do aceite, retirar a candidata de serviço e preservar os registros para diagnóstico. A primeira versão validada servirá de referência para os retornos seguintes.
+
+## Implementação e impacto operacional
+
+O pipeline de homologação e o procedimento manual dependem de um perfil de execução remoto validado, de imagens versionadas, de configuração HTTPS por ambiente e de uma estratégia de inicialização e evolução do banco. O Compose de desenvolvimento mantém seus usos locais. A ativação dos ambientes depende dos acessos e parâmetros operacionais de cada host.
+
+**PENDING_SYNC — Drive funcional.** Após revisar o fluxo e validar os ambientes, conciliar os responsáveis municipais, endereços, janela de atualização e orientações de contingência com o manual funcional MASTER. A documentação técnica pode orientar a conciliação. Nenhum endereço, procedimento municipal executado ou aceite funcional foi verificado neste registro.
