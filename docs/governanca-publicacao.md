@@ -16,6 +16,8 @@ A [regra de contribuição](../.github/copilot-instructions.md#rastreabilidade-d
 
 ## Homologação no iContainer
 
+O [roteiro de homologação](homologacao-icontainer.md) descreve a instalação no iContainer e a ativação das publicações automáticas.
+
 Cada atualização na branch de integração deve validar a revisão completa, incluindo os commits dos submódulos fixados. Após sucesso no CI, o CD publica os artefatos dessa mesma revisão e roda os testes de fumaça em HTTPS. Publicações concorrentes devem ser serializadas. Uma falha no CI bloqueia a publicação. Uma falha na implantação ou no teste de fumaça deve ser registrada no resultado do pipeline.
 
 No iContainer, usar projeto Compose, rotas, portas locais, credenciais, volumes e banco próprios do VEREDAS. Aplicar o padrão de proxy HTTPS do Mandacaru com serviços HTTP atrás do proxy e banco em rede privada. Usar dados sintéticos nos testes controlados.

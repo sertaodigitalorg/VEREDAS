@@ -1,0 +1,128 @@
+name: Homologação VEREDAS
+
+on:
+  pull_request:
+    branches: [community, integration]
+  push:
+    branches: [integration]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validar-core:
+    name: Construir e validar Core com PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      image-id: ${{ steps.identificar.outputs.id }}
+    env:
+      CORE_IMAGE: veredas-core-homologacao:${{ github.sha }}
+      POSTGRES_IMAGE: postgres:16
+      POSTGRES_PASSWORD: senha-sintetica-ci
+      APP_SECRET: segredo-sintetico-ci
+      CORE_HTTP_PORT: 18092
+      PUBLIC_ORIGIN: http://127.0.0.1:18092
+      COMPOSE_PROJECT_NAME: veredas-ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Construir imagem da revisão
+        run: docker build -f deploy/core/Dockerfile -t "$CORE_IMAGE" .
+
+      - name: Validar esquema e HTTP com dados sintéticos
+        run: |
+          compose=(docker compose -f deploy/core/compose.yaml)
+          "${compose[@]}" up -d --wait --wait-timeout 120 db
+          "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
+            php bin/console doctrine:schema:create --no-interaction
+          "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
+            php bin/console doctrine:schema:validate --no-interaction
+          "${compose[@]}" up -d --wait --wait-timeout 150 core-web
+          curl -fsS --max-time 20 "$PUBLIC_ORIGIN/health" | jq -e '.status == "ok"'
+          test "$(curl -fsS --max-time 20 -o /dev/null -w '%{http_code}' "$PUBLIC_ORIGIN/pt_BR/login")" = 200
+
+      - name: Empacotar a imagem validada
+        id: identificar
+        if: github.event_name == 'push' && github.repository == 'sertaodigitalorg/VEREDAS'
+        run: |
+          image_id=$(docker image inspect --format '{{.Id}}' "$CORE_IMAGE")
+          printf 'Imagem validada: %s (%s)\n' "$CORE_IMAGE" "$image_id"
+          printf 'id=%s\n' "$image_id" >> "$GITHUB_OUTPUT"
+          docker image save "$CORE_IMAGE" | gzip -1 > "$RUNNER_TEMP/core.tar.gz"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.identificar.outcome == 'success'
+        with:
+          name: core-${{ github.sha }}
+          path: ${{ runner.temp }}/core.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Diagnóstico da candidata
+        if: failure()
+        run: docker compose -f deploy/core/compose.yaml ps -a
+
+  publicar:
+    name: Publicar no iContainer
+    if: github.event_name == 'push' && github.repository == 'sertaodigitalorg/VEREDAS' && vars.VEREDAS_HOMOLOGACAO_ENABLED == 'true'
+    needs: validar-core
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: homologacao
+    permissions: {}
+    concurrency:
+      group: veredas-homologacao-icontainer
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: core-${{ github.sha }}
+          path: ${{ runner.temp }}
+
+      - name: Conferir a revisão atual de integration
+        id: revisao
+        run: |
+          current=$(git ls-remote https://github.com/sertaodigitalorg/VEREDAS.git refs/heads/integration)
+          if [[ ${current%%[[:space:]]*} == "$GITHUB_SHA" ]]; then
+            echo 'publicar=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'A integração avançou. Este artefato foi substituído por uma nova revisão.'
+          fi
+
+      - name: Enviar a imagem pelo canal SSH restrito
+        if: steps.revisao.outputs.publicar == 'true'
+        env:
+          SSH_HOST: ${{ vars.ICP_SSH_HOST }}
+          SSH_PORT: ${{ vars.ICP_SSH_PORT || '22' }}
+          SSH_USER: ${{ vars.ICP_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.ICP_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.ICP_SSH_KNOWN_HOSTS }}
+          IMAGE_ID: ${{ needs.validar-core.outputs.image-id }}
+        run: |
+          : "${SSH_HOST:?Configure ICP_SSH_HOST no ambiente homologacao}"
+          : "${SSH_USER:?Configure ICP_SSH_USER no ambiente homologacao}"
+          : "${SSH_PRIVATE_KEY:?Configure ICP_SSH_KEY no ambiente homologacao}"
+          : "${SSH_KNOWN_HOSTS:?Configure ICP_SSH_KNOWN_HOSTS no ambiente homologacao}"
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          umask 077
+          ssh_config=$(mktemp -d)
+          trap 'rm -f -- "$ssh_config/key" "$ssh_config/known_hosts"; rmdir -- "$ssh_config"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_config/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_config/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          {
+            printf '%s %s\n' "$GITHUB_SHA" "$IMAGE_ID"
+            cat "$RUNNER_TEMP/core.tar.gz"
+          } | ssh -T -p "$SSH_PORT" -i "$ssh_config/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$ssh_config/known_hosts" -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -- "$SSH_USER@$SSH_HOST"
