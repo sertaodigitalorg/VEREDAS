@@ -4,11 +4,19 @@ Diretriz definida em 4 de dezembro de 2026. A implementação dos mecanismos de 
 
 | Contexto | Origem | Publicação |
 | --- | --- | --- |
-| Homologação controlada | Branch de integração dedicada, com nome `homologacao` proposto | CI/CD automático no iContainer, seguindo o padrão operacional do Mandacaru, após aprovação dos checks |
+| Homologação controlada | `integration` (versão beta em homologação) | CI/CD automático no iContainer, seguindo o padrão operacional do Mandacaru, após aprovação dos checks |
 | Versão produtiva oficial | `main` do VEREDAS | Referência para quem opera uma instância própria |
 | Produção de Marizópolis | Versão escolhida da `main` oficial ou de um fork aprovado pelos responsáveis municipais | Atualização e retorno de versão acionados manualmente pela equipe autorizada, na Brasil Cloud |
 
+## Rastreabilidade da candidata
+
+Ao iniciar a homologação, registrar uma issue no VEREDAS com título iniciado por `Publicação:`. Nela, reunir as issues de trabalho, os PRs da candidata e os resultados da homologação e da distribuição. Usar a mesma referência `Publicação: #56` na descrição dos dois PRs. Em `integration`, registrar a revisão candidata e os testes executados. Em `main`, registrar a revisão oficial e a tag SemVer se houver uma release. Encerrar a issue após registrar o resultado da distribuição.
+
+A [regra de contribuição](../.github/copilot-instructions.md#rastreabilidade-de-contribuições-e-publicações) também orienta a conferência das issues de trabalho na entrada por `community`.
+
 ## Homologação no iContainer
+
+O [roteiro de homologação](homologacao-icontainer.md) descreve a instalação no iContainer e a ativação das publicações automáticas.
 
 Cada atualização na branch de integração deve validar a revisão completa, incluindo os commits dos submódulos fixados. Após sucesso no CI, o CD publica os artefatos dessa mesma revisão e roda os testes de fumaça em HTTPS. Publicações concorrentes devem ser serializadas. Uma falha no CI bloqueia a publicação. Uma falha na implantação ou no teste de fumaça deve ser registrada no resultado do pipeline.
 
