@@ -1,0 +1,75 @@
+name: Governança de promoções
+
+on:
+  pull_request_target:
+    branches: [integration, main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  promotion-policy:
+    name: Origem e autoria da promoção
+    if: github.repository == 'sertaodigitalorg/VEREDAS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Ler apenas metadados do evento e a associação ao time.
+      # Nunca executar ou fazer checkout do código do PR neste workflow.
+      - name: Validar branch, repositório e autor
+        env:
+          VEREDAS_TEAM_TOKEN: ${{ secrets.VEREDAS_TEAM_READ_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              pull = json.load(event)["pull_request"]
+
+          base = pull["base"]
+          head = pull["head"]
+          expected_source = {"integration": "community", "main": "integration"}
+          repository = "sertaodigitalorg/VEREDAS"
+
+          if (
+              base["repo"]["full_name"] != repository
+              or (head.get("repo") or {}).get("full_name") != repository
+              or base["ref"] not in expected_source
+              or head["ref"] != expected_source[base["ref"]]
+          ):
+              raise SystemExit("Origem inválida para o destino desta promoção.")
+
+          token = os.environ.get("VEREDAS_TEAM_TOKEN")
+          if not token:
+              raise SystemExit("A credencial de leitura do time ainda não foi configurada.")
+
+          author = quote(pull["user"]["login"], safe="")
+          request = Request(
+              "https://api.github.com/orgs/sertaodigitalorg/teams/"
+              f"guardioes-digitais-do-veredas/memberships/{author}",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "X-GitHub-Api-Version": "2026-03-10",
+              },
+          )
+
+          try:
+              with urlopen(request, timeout=15) as response:
+                  membership = json.load(response)
+          except HTTPError as error:
+              if error.code == 404:
+                  raise SystemExit("O autor não tem vínculo verificável com o time.") from None
+              raise SystemExit(f"Falha ao consultar o time (HTTP {error.code}).") from None
+          except (URLError, TimeoutError):
+              raise SystemExit("Não foi possível consultar a associação ao time.") from None
+
+          if membership.get("state") != "active":
+              raise SystemExit("O autor precisa ser membro ativo dos Guardiões.")
+
+          print("Origem permitida e autor membro ativo dos Guardiões.")
+          PY
