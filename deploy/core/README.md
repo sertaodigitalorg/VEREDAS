@@ -4,7 +4,7 @@ Este perfil entrega o Core e o painel administrativo com PostgreSQL privado. A V
 
 O Compose recebe imagens e segredos por arquivo externo. O servidor PHP roda com `APP_ENV=prod`. O processo web inicia o Apache. A criação do esquema e do primeiro usuário são operações explícitas.
 
-**Validação pendente para produção.** A auditoria `composer audit --locked --no-dev` de 5 de dezembro de 2026 encontrou 70 avisos em 21 pacotes na revisão Core `b42be805`. Antes da ativação, revisar os avisos, atualizar as dependências no repositório Core e repetir a auditoria e os testes da imagem com a revisão resultante. [Acompanhamento no Core](https://github.com/sertaodigitalorg/VEREDAS-Core/issues/4)
+**Revisão validada localmente.** O Core `bb106e5c` incorpora a atualização de dependências e os ajustes funcionais testados em `c87bc7f1`. A auditoria do Composer em 5 de dezembro de 2026 retornou zero avisos e a suíte passou com 89 testes e 519 asserções em PostgreSQL sintético. A publicação na VM e o aceite funcional seguem o roteiro abaixo. [Correções do Core](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/5)
 
 ## Preparar a versão candidata
 
