@@ -12,6 +12,9 @@ COPY deploy/core/apache.conf /etc/apache2/sites-available/000-default.conf
 WORKDIR /app
 COPY VEREDAS-Core/apps/core-web/ ./
 
+# Apache workers need read access even when the source was checked out with a restrictive umask.
+RUN chmod -R a+rX,go-w /app
+
 # The existing admin command uses Stopwatch, which the Core lock file lists as a dev dependency.
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --prefer-dist --no-scripts --optimize-autoloader \
     && APP_ENV=prod APP_DEBUG=0 APP_SECRET=build-only php bin/console importmap:install \
