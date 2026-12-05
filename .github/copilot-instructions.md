@@ -33,6 +33,12 @@
 - When a new common rule is introduced, update the relevant agent or skill only if its description, workflow, or constraints must explicitly reflect that shared rule for discovery or execution.
 - Avoid duplicating the same global rule in multiple files unless the repetition is necessary to prevent operational mistakes in a specialized workflow.
 
+## Rastreabilidade de contribuições e publicações
+
+Antes de aprovar um PR para `community`, confirme que a descrição tem uma linha `Issues: #12, #34` com uma ou mais issues de trabalho do VEREDAS relacionadas à mudança. Para `integration` e `main`, use uma linha `Publicação: #56` com uma issue do VEREDAS cujo título comece com `Publicação:`. Reutilize a mesma issue nas duas etapas da candidata. Confira se as referências apontam para issues e se a descrição da publicação contém as evidências aplicáveis à etapa.
+
+Veja o registro por etapa em [Governança de publicação](../docs/governanca-publicacao.md).
+
 ## SDKA bootstrap
 
 Read and apply [AGENTS.md](../AGENTS.md) before work; preserve the local operational rules above. Resolve product Skill activation through the SDKA index.
