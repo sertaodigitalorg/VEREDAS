@@ -1,0 +1,44 @@
+services:
+  core-web:
+    image: ${CORE_IMAGE:?Defina a imagem do Core no manifesto da release}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CORE_HTTP_PORT:-18090}:80"
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      APP_SECRET: ${APP_SECRET:?Defina o segredo do Symfony fora do Git}
+      DEFAULT_URI: ${PUBLIC_ORIGIN:?Defina a origem HTTPS}
+      DATABASE_URL: "postgresql://veredas:${POSTGRES_PASSWORD:?Defina a senha do banco fora do Git}@db:5432/veredas?serverVersion=16&charset=utf8"
+      SYMFONY_TRUSTED_PROXIES: REMOTE_ADDR
+      SYMFONY_TRUSTED_HEADERS: x-forwarded-proto
+    volumes:
+      - checklist_uploads:/app/var/private/driver-checklists
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/health') === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 3s
+      retries: 8
+
+  db:
+    image: ${POSTGRES_IMAGE:?Defina a imagem PostgreSQL 16 no manifesto da release}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: veredas
+      POSTGRES_DB: veredas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina a senha do banco fora do Git}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "veredas", "-d", "veredas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:
+  checklist_uploads:

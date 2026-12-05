@@ -1,0 +1,15 @@
+**
+!deploy/core/apache.conf
+!VEREDAS-Core/apps/core-web/.env.dist
+!VEREDAS-Core/apps/core-web/composer.json
+!VEREDAS-Core/apps/core-web/composer.lock
+!VEREDAS-Core/apps/core-web/importmap.php
+!VEREDAS-Core/apps/core-web/symfony.lock
+!VEREDAS-Core/apps/core-web/assets/**
+!VEREDAS-Core/apps/core-web/bin/**
+!VEREDAS-Core/apps/core-web/config/**
+!VEREDAS-Core/apps/core-web/public/**
+!VEREDAS-Core/apps/core-web/src/**
+!VEREDAS-Core/apps/core-web/templates/**
+!VEREDAS-Core/apps/core-web/translations/**
+VEREDAS-Core/apps/core-web/src/DataFixtures/**

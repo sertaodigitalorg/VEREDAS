@@ -1,0 +1,94 @@
+# Primeira publicação do Core
+
+Este perfil entrega o Core e o painel administrativo com PostgreSQL privado. A VM usa o Nginx no host para HTTPS. Edge e PWAs têm ciclos de publicação próprios. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada.
+
+O Compose recebe imagens e segredos por arquivo externo. O servidor PHP roda com `APP_ENV=prod`. O processo web inicia o Apache. A criação do esquema e do primeiro usuário são operações explícitas.
+
+**Validação pendente para produção.** A auditoria `composer audit --locked --no-dev` de 5 de dezembro de 2026 encontrou 70 avisos em 21 pacotes na revisão Core `b42be805`. Antes da ativação, revisar os avisos, atualizar as dependências no repositório Core e repetir a auditoria e os testes da imagem com a revisão resultante. [Acompanhamento no Core](https://github.com/sertaodigitalorg/VEREDAS-Core/issues/4)
+
+## Preparar a versão candidata
+
+No checkout da revisão revisada da `main`, confira `git status --short --branch` e `git submodule status`. Os submódulos devem corresponder aos ponteiros da revisão. Rode como o operador inicialmente conectado por SSH.
+
+```bash
+cd "$HOME/veredas"
+release=$(git rev-parse HEAD)
+sudo docker build -f deploy/core/Dockerfile -t "veredas-core:$release" .
+sudo docker pull postgres:16
+sudo docker image inspect --format '{{.Id}}' "veredas-core:$release"
+sudo docker image inspect --format '{{index .RepoDigests 0}}' postgres:16
+```
+
+Registre o commit do workspace, o commit do Core, a tag e o ID da imagem do Core e o digest do PostgreSQL no registro local da versão. Preserve a imagem identificada e uma cópia do Compose da revisão. Em novas publicações, preserve também o conjunto ativo anterior antes de trocar. Compare os identificadores imediatamente antes de ativar ou restaurar uma versão.
+
+Crie `$HOME/.config/veredas/producao.env`, fora do checkout, com permissão `600`. Gere cada segredo separadamente com `openssl rand -hex 32` em sessão privada. Use apenas hexadecimal na senha do banco, pois o Compose a inclui em uma URL. Preserve os segredos existentes nas atualizações.
+
+```dotenv
+CORE_IMAGE=veredas-core:COMMIT_COMPLETO
+POSTGRES_IMAGE=postgres@sha256:DIGEST
+PUBLIC_ORIGIN=https://IP_PUBLICO
+CORE_HTTP_PORT=18090
+APP_SECRET=SEGREDO_HEXADECIMAL
+POSTGRES_PASSWORD=OUTRO_SEGREDO_HEXADECIMAL
+```
+
+Na sessão SSH, defina a função para operar o projeto fixo:
+
+```bash
+veredas_prod() {
+  sudo docker compose --project-name veredas-producao \
+    --env-file "$HOME/.config/veredas/producao.env" \
+    -f "$HOME/veredas/deploy/core/compose.yaml" "$@"
+}
+veredas_prod config --quiet
+veredas_prod up -d --wait db
+```
+
+## Inicializar o banco vazio
+
+Confirme que o banco dedicado não tem relações de aplicação. Caso haja qualquer relação, pare e identifique a origem dos dados antes de continuar.
+
+```bash
+veredas_prod exec -T db psql -v ON_ERROR_STOP=1 -U veredas -d veredas \
+  -c "SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema');"
+```
+
+Com zero tabelas, crie o esquema inicial e o administrador em sessão interativa. Digite a senha apenas no prompt protegido.
+
+```bash
+veredas_prod run --rm --user www-data core-web php bin/console doctrine:schema:create --no-interaction
+veredas_prod run --rm --user www-data core-web php bin/console doctrine:schema:validate
+veredas_prod run --rm --user www-data core-web php bin/console app:add-user --admin
+veredas_prod up -d --wait core-web
+curl -fsS http://127.0.0.1:18090/health
+```
+
+A sondagem HTTP verifica o processo. A validação do esquema verifica a conexão e o mapeamento do banco. Em atualizações, mudanças de esquema devem ter procedimento de migração e recuperação validado antes da troca de imagem.
+
+Antes de carregar dados municipais, confirme backup com retenção e cópia fora da VM. Inclua o PostgreSQL, as evidências persistentes e a configuração necessária para recuperação. Valide a restauração em ambiente isolado. Mantenha dumps e segredos com acesso restrito.
+
+## Conectar o Nginx
+
+No servidor HTTPS existente, substitua a resposta temporária pela configuração abaixo. Preserve o certificado, a rota ACME no servidor HTTP e as regras de acesso restrito. O proxy deve sobrescrever os cabeçalhos de origem. Mantenha o Core acessível somente via loopback no host e na rede Docker do projeto, pois ele confia no proxy que abre a conexão HTTP.
+
+```nginx
+location ~* ^/api(?:/|$) {
+    return 404;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:18090;
+    proxy_set_header Host $host;
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Proto https;
+}
+```
+
+Valide com `sudo nginx -t` antes de recarregar. Pela origem autorizada, teste `/health`, o login em `/pt_BR/login`, o redirecionamento para a área administrativa, o acesso ao painel e a saída da sessão. Confirme que o banco não tem porta publicada e que `/api/v1/sync` responde com `404` no proxy.
+
+Em caso de falha na primeira instalação, restaure a resposta temporária do Nginx, recarregue após validar a configuração e preserve os volumes para diagnóstico. Registre esta primeira release como referência somente depois do aceite. Nas próximas atualizações, o responsável municipal aciona manualmente o retorno usando a imagem e a configuração anteriores. Alinhe o estado do PostgreSQL e das evidências persistentes com a versão restaurada quando houver mudanças incompatíveis. Consulte a [governança de publicação](../../docs/governanca-publicacao.md).
+
+**PENDING_SYNC — Drive funcional.** Após o aceite, conciliar o endereço de acesso e o procedimento de entrada, saída e contingência do painel com o manual funcional. Confirmar com o responsável quando as PWAs estarão disponíveis.
