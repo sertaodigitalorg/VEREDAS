@@ -8,18 +8,21 @@ O Compose recebe imagens e segredos por arquivo externo. O servidor PHP roda com
 
 ## Preparar a versão candidata
 
-No checkout da revisão revisada da `main`, confira `git status --short --branch` e `git submodule status`. Os submódulos devem corresponder aos ponteiros da revisão. Rode como o operador inicialmente conectado por SSH.
+No checkout da revisão revisada da `main`, confira `git status --short --branch` e `git submodule status`. Os submódulos devem corresponder aos ponteiros da revisão. Rode como o operador inicialmente conectado por SSH. Use BuildKit com o plugin Buildx para aplicar a lista de exclusões em `Dockerfile.dockerignore`.
 
 ```bash
 cd "$HOME/veredas"
 release=$(git rev-parse HEAD)
-sudo docker build -f deploy/core/Dockerfile -t "veredas-core:$release" .
+sudo docker buildx version
+sudo env DOCKER_BUILDKIT=1 docker build -f deploy/core/Dockerfile -t "veredas-core:$release" .
 sudo docker pull postgres:16
 sudo docker image inspect --format '{{.Id}}' "veredas-core:$release"
 sudo docker image inspect --format '{{index .RepoDigests 0}}' postgres:16
 ```
 
 Registre o commit do workspace, o commit do Core, a tag e o ID da imagem do Core e o digest do PostgreSQL no registro local da versão. Preserve a imagem identificada e uma cópia do Compose da revisão. Em novas publicações, preserve também o conjunto ativo anterior antes de trocar. Compare os identificadores imediatamente antes de ativar ou restaurar uma versão.
+
+Antes de atualizar uma instalação ativa, teste a candidata no mesmo host em um projeto Compose exclusivo de validação. Use a imagem candidata, uma porta loopback livre, um arquivo de ambiente com segredos sintéticos e volumes separados. Inicialize apenas o banco vazio desse projeto e verifique `/health`, o HTTP 200 na página de login e a entrada com um administrador sintético. Se houver falha, registre os logs e o estado de saúde do contêiner de validação. Faça a troca em produção somente após o teste, com a configuração e a imagem anteriores preservadas para retorno manual.
 
 Crie `$HOME/.config/veredas/producao.env`, fora do checkout, com permissão `600`. Gere cada segredo separadamente com `openssl rand -hex 32` em sessão privada. Use apenas hexadecimal na senha do banco, pois o Compose a inclui em uma URL. Preserve os segredos existentes nas atualizações.
 
