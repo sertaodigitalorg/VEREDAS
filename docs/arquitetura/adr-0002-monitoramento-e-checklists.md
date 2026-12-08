@@ -28,6 +28,9 @@ O supervisor precisa identificar retiradas e devoluções registradas e consulta
 
 ## Pontos para revisão e homologação
 
+- A extensão do GPS acompanha a retirada ativa com aviso ao motorista, permissão do celular e opção de pausar. Ela vai além da geolocalização pontual prevista no Gate e requer revisão antes da publicação. A API mantém a última posição por retirada e restringe a consulta ao supervisor do operador vinculado ao veículo. A pausa remove as coordenadas e gera alerta. O retorno encerra o acompanhamento.
+- O painel distingue pausa de perda de atualização e apresenta direção quando informada pelo dispositivo, horário e precisão. O toque de lembrete depende do navegador com a PWA aberta. A homologação em aparelho físico com HTTPS continua pendente.
+
 - O escopo atual da consulta é a sessão de supervisor. A autorização por órgão e a consolidação municipal da issue #26 permanecem pendentes.
 - A relação com a sessão operacional, o check-in e a concorrência de veículos permanecem no escopo da issue #24.
 - Ratificar foto final e odômetro no documento funcional. Definir retenção e descarte das evidências e validar câmera e GPS em celular por HTTPS na issue #25.
