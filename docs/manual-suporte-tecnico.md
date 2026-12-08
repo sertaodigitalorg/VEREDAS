@@ -33,7 +33,7 @@ Antes da instalação, confirme:
 2. Docker Desktop com integração WSL ativa.
 3. Git instalado.
 4. `make` funcional no WSL.
-5. Portas `8000`, `9080`, `4300`, `4301` e `4302` livres.
+5. Portas das stacks livres. O Core usa `8000`, a API e o admin Edge usam `9080` e `4302`, e as PWAs operacionais usam `4402` e `4403`.
 
 ## Instalação do zero
 
@@ -81,9 +81,21 @@ Depois da subida, validar:
 1. Core health em `http://localhost:8000/health`
 2. Login Core em `http://localhost:8000/pt_BR/login`
 3. Edge local API em `http://localhost:9080/health`
-4. PWA motorista em `http://localhost:4300`
-5. PWA monitor em `http://localhost:4301`
+4. PWA Motorista em `http://localhost:4402`
+5. PWA Supervisor em `http://localhost:4403`
 6. Edge admin em `http://localhost:4302`
+
+### Validação integrada de motorista e supervisor
+
+1. Com perfil administrador, abra **Módulos** no Core e configure separadamente as logos de motorista e supervisor. Recarregue os dois logins para validar as imagens.
+2. Na PWA Supervisor, valide os botões **Cadastrar motorista** e **Cadastrar veículo** e a opção **Editar** na lista de motoristas. Confirme o indicador verde para cadastro ativo e vermelho para os demais estados.
+3. Com uma conta sintética, edite o cadastro sem senha nova e confirme que mantém acesso. Depois, redefina a senha e confirme que a sessão anterior é encerrada, a senha anterior é recusada e a nova permite entrar.
+4. Cadastre ou edite um motorista de teste na PWA Supervisor com uma foto de perfil. Entre na PWA Motorista e confira a imagem ao lado do nome.
+5. Faça os checklists de saída e retorno. Confira a quilometragem, as seis fotos do veículo por etapa e a selfie adicional na saída. Valide a data, a hora e o comportamento com localização autorizada e indisponível, incluindo um teste de câmera frontal e GPS em um celular com HTTPS. Na aba **Motoristas** do painel do supervisor, confira a placa, o horário e a indicação **Checklist de saída OK**. Após salvar a devolução, confira **Checklist de retorno OK**. A lista é atualizada a cada 30 segundos.
+6. Na aba inicial **Monitoramento**, confira os totais de motoristas online, veículos cadastrados e retornos pendentes. Clique no nome do motorista para consultar o total de retiradas e o histórico. Em **Ver fotos**, abra as imagens da saída ou do retorno.
+7. Ao atualizar uma base existente, revise a saída de `doctrine:schema:update --dump-sql` no Core. O esquema acrescenta as tabelas de logos e fotos de perfil e duas colunas JSON opcionais de metadados. Preserve os dados, o volume PostgreSQL e o volume privado das fotos. Atualize o Core e a PWA Motorista juntos para que o formulário de saída envie a selfie obrigatória.
+
+Os links acima são do ambiente local. Consulte os detalhes nos READMEs do [VEREDAS-Core](../VEREDAS-Core/README.md) e da [VEREDAS-PWA](../VEREDAS-PWA/README.md).
 
 ## Operação por stack
 
