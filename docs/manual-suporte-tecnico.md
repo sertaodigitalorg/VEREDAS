@@ -33,7 +33,7 @@ Antes da instalação, confirme:
 2. Docker Desktop com integração WSL ativa.
 3. Git instalado.
 4. `make` funcional no WSL.
-5. Portas `8000`, `9080`, `4300`, `4301` e `4302` livres.
+5. Portas das stacks livres. O Core usa `8000`, a API e o admin Edge usam `9080` e `4302`, e as PWAs operacionais usam `4402` e `4403`.
 
 ## Instalação do zero
 
@@ -81,9 +81,38 @@ Depois da subida, validar:
 1. Core health em `http://localhost:8000/health`
 2. Login Core em `http://localhost:8000/pt_BR/login`
 3. Edge local API em `http://localhost:9080/health`
-4. PWA motorista em `http://localhost:4300`
-5. PWA monitor em `http://localhost:4301`
+4. PWA Motorista em `http://localhost:4402`
+5. PWA Supervisor em `http://localhost:4403`
 6. Edge admin em `http://localhost:4302`
+
+### Validação integrada de motorista e supervisor
+
+1. Com perfil administrador, abra **Módulos** no Core e configure separadamente as logos de motorista e supervisor. Recarregue os dois logins para validar as imagens.
+2. Na PWA Supervisor, valide os botões **Cadastrar motorista** e **Cadastrar veículo** e a opção **Editar** na lista de motoristas. Confirme o indicador verde para cadastro ativo e vermelho para os demais estados.
+3. Com uma conta sintética, edite o cadastro sem senha nova e confirme que mantém acesso. Depois, redefina a senha e confirme que a sessão anterior é encerrada, a senha anterior é recusada e a nova permite entrar.
+4. Cadastre ou edite um motorista de teste na PWA Supervisor com uma foto de perfil. Entre na PWA Motorista e confira a imagem ao lado do nome.
+5. Faça os checklists de saída e retorno. Confira a quilometragem, as seis fotos do veículo por etapa e a selfie adicional na saída. Valide a data, a hora e o comportamento com localização autorizada e indisponível, incluindo um teste de câmera frontal e GPS em um celular com HTTPS. Na aba **Motoristas** do painel do supervisor, confira a placa, o horário e a indicação **Checklist de saída OK**. Após salvar a devolução, confira **Checklist de retorno OK**. A lista é atualizada a cada 30 segundos.
+6. Na aba inicial **Monitoramento**, confira os totais de motoristas online, veículos cadastrados e retornos pendentes. Clique no nome do motorista para consultar o total de retiradas e o histórico. Em **Ver fotos**, abra as imagens da saída ou do retorno.
+7. Ao atualizar uma base existente, revise a saída de `doctrine:schema:update --dump-sql` no Core. O esquema acrescenta as tabelas de logos e fotos de perfil, duas colunas JSON opcionais de metadados e a coluna JSON `latest_location` dos checklists. Preserve o volume PostgreSQL e o volume privado das fotos. Atualize o Core e as duas PWAs juntos para compatibilizar a selfie obrigatória, os endpoints de GPS e os alertas.
+
+Os links acima são do ambiente local. Consulte os detalhes nos READMEs do [VEREDAS-Core](../VEREDAS-Core/README.md) e da [VEREDAS-PWA](../VEREDAS-PWA/README.md).
+
+### Acompanhamento de GPS e alertas
+
+1. No cadastro do Core, vincule o supervisor e o veículo ao mesmo **operador de transporte**. O operador é a organização responsável pela frota, como a Secretaria Municipal de Saúde. A rede móvel do celular pode fornecer a conexão de dados.
+2. No aplicativo do motorista, selecione o veículo e registre o checklist de saída. O aviso no checklist informa o compartilhamento. A PWA solicita a localização após salvar a saída e exibe o status do GPS. Permita a localização precisa no celular e use o aplicativo em HTTPS.
+3. Em **Monitoramento** ou **Motoristas**, clique em **GPS** na linha do motorista. Confira placa, horário, precisão e direção do movimento quando o celular fornecer esse dado. **Abrir posição no Google Maps** abre o ponto recebido. O painel consulta o ponto a cada 15 segundos e sinaliza uma margem de erro acima de 50 m. O app pede uma posição nova em alta precisão e dá preferência às leituras mais precisas.
+4. Toque em **Pausar GPS** no app do motorista. Após o Core receber a pausa, o painel passa a mostrar **GPS pausado pelo motorista** na atualização da lista, que ocorre a cada 30 segundos. A pausa remove as coordenadas armazenadas. A PWA aberta toca um aviso breve a cada 30 segundos quando o navegador permite áudio. Use **Silenciar lembrete** ou **Ativar GPS**. Após a próxima posição válida, o alerta desaparece.
+5. Para testar perda de comunicação, interrompa as atualizações durante uma retirada com ponto registrado. Depois de 90 segundos sem uma posição nova, o painel sinaliza **GPS sem atualização** e mantém a indicação de horário da última posição. Ao registrar o retorno, o Core encerra a consulta daquela retirada e remove a última posição armazenada.
+
+O GPS acompanha o dispositivo usado pelo motorista durante a retirada ativa. A precisão e a disponibilidade variam com o aparelho, a permissão e o sinal. A validação em campo deve incluir PWA em primeiro plano, perda de rede, tela bloqueada, pausa, retomada, devolução e tentativa de acesso por supervisor de outro operador. Para testar pelo celular, configure as URLs do Core e as origens permitidas para o ambiente HTTPS. As PWAs locais apontam para `localhost:8000`.
+
+### Evidências de validação e publicação
+
+- O teste direcionado da API de motorista e supervisor passou com 9 testes e 270 asserções em SQLite isolado. Foram verificadas a consulta autenticada de fotos, a autorização do GPS, a validação da direção e o alerta de pausa.
+- As duas PWAs compilaram em modo de produção e os pacotes atualizados foram servidos localmente nas portas `4402` e `4403`. Câmera, precisão e lembrete sonoro em celular físico com HTTPS aguardam homologação.
+- O [PR #54](https://github.com/sertaodigitalorg/VEREDAS/pull/54) reúne cadastro, checklists, histórico e a Central de Monitoramento. O [PR #55](https://github.com/sertaodigitalorg/VEREDAS/pull/55) acrescenta o GPS e os alertas sobre a mesma candidata. As issues [#25](https://github.com/sertaodigitalorg/VEREDAS/issues/25) e [#26](https://github.com/sertaodigitalorg/VEREDAS/issues/26) acompanham evidências e monitoramento.
+- O [ADR-0002](arquitetura/adr-0002-monitoramento-e-checklists.md) registra as diferenças em relação ao Gate. A revisão do ADR e a sincronização das mudanças com o manual funcional no Drive estão pendentes.
 
 ## Operação por stack
 
