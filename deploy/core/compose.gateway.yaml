@@ -1,0 +1,35 @@
+services:
+  core-web:
+    ports: !reset []
+    networks:
+      - frontend
+      - backend
+
+  db:
+    networks:
+      - backend
+
+  gateway:
+    image: ${GATEWAY_IMAGE:?Defina a imagem revisada do gateway}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CORE_HTTP_PORT:-18090}:80"
+    volumes:
+      - ./gateway-homologacao.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gateway-state:/var/run/veredas:ro
+    networks:
+      - frontend
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  postgres_data:
+    name: ${HOMOLOGACAO_DB_VOLUME:?Defina o volume PostgreSQL ativo}
+    external: true
+  checklist_uploads:
+    name: ${HOMOLOGACAO_CHECKLIST_VOLUME:?Defina o volume de checklists ativo}
+    external: true
