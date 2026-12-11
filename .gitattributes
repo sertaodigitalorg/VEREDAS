@@ -5,3 +5,4 @@ deploy/core/backup-frio.sh text eol=lf
 deploy/core/tests/test-backup-frio.sh text eol=lf
 deploy/core/orquestrar-homologacao.sh text eol=lf
 deploy/core/tests/test-orquestrar-homologacao.sh text eol=lf
+deploy/core/tests/test-compose-gateway.sh text eol=lf

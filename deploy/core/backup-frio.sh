@@ -69,10 +69,15 @@ case ${1:-} in
         assert_stopped "$database"
         assert_stopped "$checklists"
         printf '%s\n' "$image" > "$directory/postgres-image.txt"
+        sync -f "$directory/database.tar.gz"
+        sync -f "$directory/checklists.tar.gz"
+        sync -f "$directory/postgres-image.txt"
         (
             cd -- "$directory"
             sha256sum database.tar.gz checklists.tar.gz postgres-image.txt > SHA256SUMS
         )
+        sync -f "$directory/SHA256SUMS"
+        sync -f "$directory"
         verify_backup "$directory"
         echo 'Backup frio criado e checksums verificados; restauração ainda precisa ser testada.'
         ;;
