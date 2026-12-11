@@ -77,6 +77,8 @@ A comparação abaixo usa os arquivos das branches `dev`, `hml` e `main` do Obse
 
 Uma mudança futura deve passar por revisão técnica e testes antes de ativação. Enquanto isso, o deploy permanece com o comportamento descrito acima.
 
+Para a futura automação da homologação, a política escolhida é bloquear a operação em caso de falha e solicitar autorização específica para qualquer restauração do banco ativo; não restaurá-lo automaticamente.
+
 1. Definir o mecanismo versionado de migrações do Core e o registro persistente de versões e integridade, incluindo como incorporar a migração do portal do gestor já aplicada sem executá-la novamente. Estado desconhecido, migrações divergentes ou falhas devem bloquear o deploy.
 2. No CI, além do banco vazio, testar upgrades sequenciais e repetição segura a partir de esquemas representativos com dados sintéticos; verificar erros, incompatibilidades e o comportamento da versão anterior. Nunca publicar dados reais nos artefatos do CI.
 3. Na janela autorizada, serializar a operação, suspender escritas e confirmar os recursos exclusivos do VEREDAS. Criar backup consistente e recente do PostgreSQL **e** dos arquivos de checklists, com permissões restritas, integridade verificada e política de retenção e cópia externa definida.
