@@ -8,6 +8,15 @@ Diretriz definida em 4 de dezembro de 2026. A implementação dos mecanismos de 
 | Versão produtiva oficial | `main` do VEREDAS | Referência para quem opera uma instância própria |
 | Produção de Marizópolis | Versão escolhida da `main` oficial ou de um fork aprovado pelos responsáveis municipais | Atualização e retorno de versão acionados manualmente pela equipe autorizada, na Brasil Cloud |
 
+## Fluxo entre repositórios
+
+1. As contribuições entram por `community`; a candidata avança de `community` para `integration` e, após aceite da homologação, de `integration` para `main`, preservando a governança de origem dos PRs.
+2. Em cada etapa, confira e registre o commit fixado de Core, Edge e PWA no workspace contra a branch correspondente de cada componente. A igualdade de conteúdo não implica igualdade de commits. O procedimento para conciliar os gitlinks com as regras de origem das promoções ainda requer definição revisada; não contorne os bloqueios existentes.
+3. Na `integration` oficial, o CI constrói e testa a imagem do Core e o CD de homologação permanece exclusivo da Sertão Digital. O workflow de validação da `main` oficial constrói e testa o Core em PRs para `main` e em pushes na `main`, sem publicar imagem ou executar deploy. Esses testes não substituem a validação específica do Edge e do PWA.
+4. Cada prefeitura recebe uma versão aprovada da `main` oficial em seu fork e administra seu próprio CI/CD, credenciais e ambiente. O workflow oficial de homologação não publica por forks. A seleção da versão e a aprovação da publicação municipal permanecem com os responsáveis autorizados.
+
+O workflow de validação da `main` usa PostgreSQL descartável e dados sintéticos; não comprova compatibilidade com bancos já existentes. Cada implantação deve validar migrações, backup e recuperação para seu ambiente.
+
 ## Rastreabilidade da candidata
 
 Ao iniciar a homologação, registrar uma issue no VEREDAS com título iniciado por `Publicação:`. Nela, reunir as issues de trabalho, os PRs da candidata e os resultados da homologação e da distribuição. Usar a mesma referência `Publicação: #56` na descrição dos dois PRs. Em `integration`, registrar a revisão candidata e os testes executados. Em `main`, registrar a revisão oficial e a tag SemVer se houver uma release. Encerrar a issue após registrar o resultado da distribuição.
