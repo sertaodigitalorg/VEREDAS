@@ -1,0 +1,53 @@
+name: Validação da versão oficial
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validar-core:
+    name: Construir e validar Core da versão oficial
+    if: github.repository == 'sertaodigitalorg/VEREDAS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CORE_IMAGE: veredas-core-validacao-main:${{ github.sha }}
+      POSTGRES_IMAGE: postgres:16
+      POSTGRES_PASSWORD: senha-sintetica-ci
+      APP_SECRET: segredo-sintetico-ci
+      CORE_HTTP_PORT: 18092
+      PUBLIC_ORIGIN: http://127.0.0.1:18092
+      COMPOSE_PROJECT_NAME: veredas-ci-main
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Construir imagem da revisão
+        run: docker build -f deploy/core/Dockerfile -t "$CORE_IMAGE" .
+
+      - name: Validar esquema e HTTP com dados sintéticos
+        run: |
+          compose=(docker compose -f deploy/core/compose.yaml)
+          "${compose[@]}" up -d --wait --wait-timeout 120 db
+          "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
+            php bin/console doctrine:schema:create --no-interaction
+          "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
+            php bin/console doctrine:schema:validate --no-interaction
+          "${compose[@]}" up -d --wait --wait-timeout 150 core-web
+          curl -fsS --max-time 20 "$PUBLIC_ORIGIN/health" | jq -e '.status == "ok"'
+          test "$(curl -fsS --max-time 20 -o /dev/null -w '%{http_code}' "$PUBLIC_ORIGIN/pt_BR/login")" = 200
+
+      - name: Diagnóstico da candidata
+        if: failure()
+        run: docker compose -f deploy/core/compose.yaml ps -a
