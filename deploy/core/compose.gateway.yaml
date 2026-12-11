@@ -1,0 +1,13 @@
+services:
+  core-web:
+    ports: !reset []
+
+  gateway:
+    image: ${GATEWAY_IMAGE:?Defina a imagem revisada do gateway}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CORE_HTTP_PORT:-18090}:80"
+    volumes:
+      - ./gateway-homologacao.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gateway-state:/var/run/veredas:ro

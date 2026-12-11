@@ -77,7 +77,9 @@ A comparação abaixo usa os arquivos das branches `dev`, `hml` e `main` do Obse
 
 Uma mudança futura deve passar por revisão técnica e testes antes de ativação. Enquanto isso, o deploy permanece com o comportamento descrito acima.
 
-Para a futura automação da homologação, a política escolhida é bloquear a operação em caso de falha e solicitar autorização específica para qualquer restauração do banco ativo; não restaurá-lo automaticamente.
+Para a futura automação da homologação, a política solicitada é bloquear o acesso e as escritas durante toda a janela de publicação e, caso a migração ou a validação falhe antes da liberação, restaurar automaticamente o backup validado e a imagem anterior. Isso ainda não está implementado nem ativo. Após a liberação dos usuários, não é seguro restaurar automaticamente o snapshot sem avaliar as novas escritas.
+
+O overlay `deploy/core/compose.gateway.yaml` e a configuração `deploy/core/gateway-homologacao.conf` são uma etapa **experimental e não integrada ao deploy atual**: o gateway responde 503 quando o arquivo `gateway-state/open` não existe e oferece apenas as sondas internas de saúde e login. Não os instale isoladamente na VPS. Antes de usá-los são necessários o controlador da janela, a verificação de acessos diretos ao banco e à rede, o backup consistente de banco e checklists, a restauração testada, o tratamento de interrupções e a instalação revisada. O teste `bash deploy/core/tests/test-gateway-homologacao.sh` usa containers e rede descartáveis.
 
 1. Definir o mecanismo versionado de migrações do Core e o registro persistente de versões e integridade, incluindo como incorporar a migração do portal do gestor já aplicada sem executá-la novamente. Estado desconhecido, migrações divergentes ou falhas devem bloquear o deploy.
 2. No CI, além do banco vazio, testar upgrades sequenciais e repetição segura a partir de esquemas representativos com dados sintéticos; verificar erros, incompatibilidades e o comportamento da versão anterior. Nunca publicar dados reais nos artefatos do CI.
