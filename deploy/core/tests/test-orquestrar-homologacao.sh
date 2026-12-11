@@ -68,7 +68,7 @@ run_case() {
     check_log "$expected"
 }
 
-run_case '' 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,ativar,testar,liberar' 0
+run_case '' 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar' 0
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
 run_case preparar 'preparar' 1
@@ -86,7 +86,10 @@ run_case simular 'preparar,bloquear,parar,backup,validar_backup,simular,recupera
 run_case migrar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_backup,liberar' 1
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
-run_case testar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,ativar,testar,recuperar_backup,liberar' 1
+run_case registrar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,recuperar_backup,liberar' 1
+[[ $(<"$state/gate") == open && ! -e $state/active ]]
+
+run_case testar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,recuperar_backup,liberar' 1
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
 reset_state
@@ -95,16 +98,16 @@ TEST_FAIL_AT=migrar TEST_FAIL_RECOVERY=yes bash "$controller" "$release" "$image
 [[ $status == 1 && $(<"$state/gate") == blocked && -d $state/active ]]
 check_log 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_backup'
 
-run_case liberar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,ativar,testar,liberar' 1
+run_case liberar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar' 1
 [[ $(<"$state/gate") == blocked && -d $state/active ]]
 
-run_case liberar_depois 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,ativar,testar,liberar' 1
+run_case liberar_depois 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar' 1
 [[ $(<"$state/gate") == open && -d $state/active ]]
 if bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1; then
     echo 'Transação interrompida deveria bloquear outra publicação.' >&2
     exit 1
 fi
-check_log 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,ativar,testar,liberar'
+check_log 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar'
 
 reset_state
 mkdir -- "$state/active"

@@ -93,7 +93,7 @@ for step in parar backup validar_backup simular; do
         exit 1
     fi
 done
-for step in migrar ativar testar; do
+for step in migrar registrar ativar testar; do
     if ! run "$step"; then
         if ! recover recuperar_backup; then
             echo 'Intervenção necessária antes de outra publicação.' >&2

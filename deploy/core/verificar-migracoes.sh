@@ -30,7 +30,7 @@ fi
 directory=$(mktemp -d)
 cleanup() {
     local result=$?
-    rm -f -- "$directory/candidate" "$directory/executed" "$directory/plan"
+    rm -f -- "$directory/candidate" "$directory/executed" "$directory/plan" "$directory/header"
     rmdir -- "$directory" || result=1
     trap - EXIT
     exit "$result"
@@ -71,17 +71,6 @@ foreach (new DirectoryIterator($directory) as $entry) {
 }
 PHP
 LC_ALL=C sort -o "$directory/candidate" "$directory/candidate"
-ledger_hash=$(sha256sum "$ledger")
-ledger_hash=${ledger_hash%% *}
-candidate_hash=$(sha256sum "$directory/candidate")
-candidate_hash=${candidate_hash%% *}
-printf 'image %s\ndatabase %s\nledger %s\ncandidate %s\n' \
-    "$image" "$database" "$ledger_hash" "$candidate_hash" > "$directory/plan"
-if [[ $mode == next ]]; then
-    cmp -s -- "$plan" "$directory/plan" ||
-        fail 'Plano não corresponde à imagem, banco ou registro verificados.'
-fi
-
 metadata=$(docker exec "$database" psql -X -w -U veredas -d veredas -tAc \
     "SELECT to_regclass('public.doctrine_migration_versions') IS NOT NULL")
 [[ $metadata == t ]] ||
@@ -125,10 +114,39 @@ for version in "${!ledger_hashes[@]}"; do
         fail "Migração registrada não consta no banco: $version."
 done
 
+ledger_hash=$(sha256sum "$ledger")
+ledger_hash=${ledger_hash%% *}
+candidate_hash=$(sha256sum "$directory/candidate")
+candidate_hash=${candidate_hash%% *}
+printf 'image %s\ndatabase %s\nledger %s\ncandidate %s\n' \
+    "$image" "$database" "$ledger_hash" "$candidate_hash" > "$directory/header"
+
 if [[ $mode == next ]]; then
+    expected_header=$(head -n 4 -- "$plan")
+    cmp -s -- "$directory/header" <(printf '%s\n' "$expected_header") ||
+        fail 'Plano não corresponde à imagem, banco ou registro verificados.'
+    [[ $(wc -l < "$plan") -ge 4 ]] || fail 'Plano de verificação incompleto.'
+    declare -A planned_versions
+    while IFS=$'\t' read -r version hash || [[ -n ${version:-} ]]; do
+        [[ ${candidate_hashes[$version]+present} && $hash == "${candidate_hashes[$version]}" &&
+           ! ${planned_versions[$version]+present} ]] ||
+            fail 'Plano contém versões inválidas ou duplicadas.'
+        planned_versions[$version]=1
+    done < <(tail -n +5 -- "$plan")
+    for version in "${!planned_versions[@]}"; do
+        [[ ${executed_versions[$version]+present} ]] ||
+            fail "Migração do plano não consta no banco após a execução: $version."
+    done
+    for version in "${!candidate_hashes[@]}"; do
+        [[ ${executed_versions[$version]+present} ]] ||
+            fail "A candidata ainda possui migrações pendentes: $version."
+    done
     while IFS= read -r version || [[ -n $version ]]; do
         printf '%s\t%s\n' "$version" "${candidate_hashes[$version]}"
     done < "$directory/executed"
 else
-    cat -- "$directory/plan"
+    cat -- "$directory/header"
+    while IFS= read -r version || [[ -n $version ]]; do
+        printf '%s\t%s\n' "$version" "${candidate_hashes[$version]}"
+    done < "$directory/executed"
 fi

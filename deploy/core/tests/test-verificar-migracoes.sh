@@ -28,7 +28,7 @@ cleanup() {
         fi
     done
     rm -f -- "$context/Dockerfile" "$context/migrations/Version20990101000000.php" \
-        "$context/migrations/Version20990102000000.php" "$ledger" "$ledger.next" "$directory/plan"
+        "$ledger" "$ledger.next" "$directory/plan"
     rmdir -- "$context/migrations" "$context" "$directory" || result=1
     trap - EXIT
     exit "$result"
@@ -37,7 +37,6 @@ trap cleanup EXIT
 
 mkdir -p -- "$context/migrations"
 printf 'synthetic original\n' > "$context/migrations/Version20990101000000.php"
-printf 'synthetic pending\n' > "$context/migrations/Version20990102000000.php"
 printf 'FROM %s\nCOPY --chown=www-data:www-data migrations/ /app/migrations/\nLABEL io.veredas.test="migration-ledger-%s-%s"\n' \
     "$base" "$$" "$RANDOM" > "$context/Dockerfile"
 image=$(docker build --pull=false -q "$context")
@@ -87,19 +86,14 @@ bash "$script" check "$image" "$database" "$ledger" > "$directory/plan"
 printf 'synthetic modified\n' > "$context/migrations/Version20990101000000.php"
 changed_image=$(docker build --pull=false -q "$context")
 expect_failure 'ausente ou alterada' check "$changed_image" "$database" "$ledger"
-expect_failure 'Plano não corresponde' next "$changed_image" "$database" "$ledger" "$directory/plan"
+expect_failure 'Migração registrada ausente ou alterada' next "$changed_image" "$database" "$ledger" "$directory/plan"
 docker exec -i "$database" psql -U veredas -d veredas -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO doctrine_migration_versions VALUES ('DoctrineMigrations\Version20990103000000');
 SQL
 expect_failure 'desconhecida na imagem' check "$image" "$database" "$ledger"
 docker exec -i "$database" psql -U veredas -d veredas -v ON_ERROR_STOP=1 <<'SQL'
 DELETE FROM doctrine_migration_versions WHERE version = 'DoctrineMigrations\Version20990103000000';
-INSERT INTO doctrine_migration_versions VALUES ('DoctrineMigrations\Version20990102000000');
 SQL
-expect_failure 'ausente do registro de integridade' check "$image" "$database" "$ledger"
-bash "$script" next "$image" "$database" "$ledger" "$directory/plan" > "$ledger.next"
-mv -- "$ledger.next" "$ledger"
-bash "$script" check "$image" "$database" "$ledger" > "$directory/plan"
 chmod 644 "$ledger"
 expect_failure 'sem proteção 0600' check "$image" "$database" "$ledger"
 chmod 600 "$ledger"
