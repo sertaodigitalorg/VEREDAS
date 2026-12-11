@@ -58,9 +58,39 @@ Com o proxy, o banco e o SSH preparados, defina `VEREDAS_HOMOLOGACAO_ENABLED=tru
 
 O deploy verifica o ID da imagem e o esquema do banco antes da troca. As publicações são serializadas no GitHub e na VPS. Se a candidata falhar na ativação ou no teste HTTPS, o script tenta voltar à imagem anterior e sinaliza falha ao GitHub Actions. Atualizações de esquema ficam a cargo do operador em procedimento revisado.
 
+### Limites da publicação e do retorno atuais
+
+- O CI constrói a candidata e testa um esquema criado em PostgreSQL descartável; isso não testa a atualização de um banco existente. Em `integration`, com `VEREDAS_HOMOLOGACAO_ENABLED=true`, um push pode publicar a imagem validada. Alterar a variável, por si só, não inicia um deploy. A primeira publicação automática após sua reativação ainda precisa ser acompanhada de ponta a ponta.
+- Antes da troca, o script valida o esquema existente. Se falhar, a publicação é interrompida sem executar migração nem trocar o Core.
+- Se a ativação ou o teste HTTPS falhar após a tentativa de troca, o script **tenta** reativar a imagem anterior; se não houver imagem anterior identificada, para o Core. A tentativa pode falhar, não restaura o banco nem escolhe automaticamente a imagem de retorno derivada preparada para a publicação #63. Não presuma que a imagem anterior seja compatível com um esquema migrado.
+- A restauração do backup no banco ativo **não é automática**. O backup da publicação #63 foi validado isoladamente antes da migração, mas é anterior às escritas posteriores; restaurá-lo descartaria essas alterações. Para outra janela, crie e valide um backup novo e coordenado com os arquivos de checklists. A cópia externa ficou para a rotina futura e não foi verificada nessa publicação.
+
+### Referência do Observatório Mandacaru
+
+A comparação abaixo usa os arquivos das branches `dev`, `hml` e `main` do Observatório Mandacaru, que continham os mesmos blobs destes scripts na consulta de 11/12/2026. A presença dos três arquivos de produção na VPS, com os mesmos hashes Git, foi verificada em leitura; isso **não comprova** que o fluxo tenha sido executado ou aprovado de ponta a ponta.
+
+- O [backup-restore-local.sh](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/scripts/cd/backup-restore-local.sh) cria um dump e testa sua restauração em PostgreSQL temporário sem rede. Essa restauração é **isolada**, não substitui o banco ativo. O próprio arquivo se identifica como protótipo.
+- O [migrate-production-guard.sh](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/scripts/cd/migrate-production-guard.sh) verifica o estado das migrations Doctrine, bloqueia estados não reconhecidos e condiciona sua execução ao sucesso do backup e do teste isolado. O [deploy-production.sh](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/scripts/cd/deploy-production.sh) registra uma transação e verifica compatibilidade do banco antes de tentar voltar às imagens antigas; também está identificado como protótipo sujeito a testes e revisão.
+- O [ADR de homologação do Mandacaru](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/docs/adr/ADR-010-ambiente-homologacao-hml.md) descreve um ambiente e um procedimento próprios, propostos para revisão. Não transfira scripts, credenciais, containers, versões de PostgreSQL ou permissões do Mandacaru diretamente para o VEREDAS.
+
+### Proposta para migrações automatizadas — não implementada
+
+Uma mudança futura deve passar por revisão técnica e testes antes de ativação. Enquanto isso, o deploy permanece com o comportamento descrito acima.
+
+1. Definir o mecanismo versionado de migrações do Core e o registro persistente de versões e integridade, incluindo como incorporar a migração do portal do gestor já aplicada sem executá-la novamente. Estado desconhecido, migrações divergentes ou falhas devem bloquear o deploy.
+2. No CI, além do banco vazio, testar upgrades sequenciais e repetição segura a partir de esquemas representativos com dados sintéticos; verificar erros, incompatibilidades e o comportamento da versão anterior. Nunca publicar dados reais nos artefatos do CI.
+3. Na janela autorizada, serializar a operação, suspender escritas e confirmar os recursos exclusivos do VEREDAS. Criar backup consistente e recente do PostgreSQL **e** dos arquivos de checklists, com permissões restritas, integridade verificada e política de retenção e cópia externa definida.
+4. Restaurar o backup em ambiente temporário isolado, verificar sua recuperação, aplicar nele as migrações pendentes e validar a candidata. Testar também a imagem de retorno no esquema compatível. Falha de backup, restauração ou validação bloqueia a migração ativa.
+5. Aplicar somente migrações revisadas e pendentes no banco ativo, validar esquema e então publicar a imagem identificada e verificar saúde e login. Registrar versão, backup, fases e resultado sem segredos ou dados pessoais; preservar um estado de recuperação após falha ou interrupção.
+6. Definir e testar previamente tratamento para falha antes e depois de liberar escritas. O retorno de imagem exige compatibilidade com o banco; restaurar banco e arquivos é uma operação destrutiva sujeita a autorização específica e pode perder escritas. Não presumir restauração automática segura após liberar usuários.
+
+Para a implementação futura, testar pelo menos: nenhuma migração pendente, migração aplicada uma única vez, incompatibilidade de versões, falha de backup ou restauração, falha ou interrupção da migração, falha da candidata, incompatibilidade da imagem anterior e recuperação após interrupção. Cobrir banco e checklists; simulações isoladas não substituem o ensaio operacional autorizado.
+
 ### Migração do portal do gestor
 
 A migração [20261210-homologacao-portal-gestor.sql](../deploy/core/migrations/20261210-homologacao-portal-gestor.sql) foi preparada para o esquema da homologação observado na falha de publicação da candidata `deda187fdfbb89ae6fef7ba4d60fbc5ffe0cc4c7`. Não é uma migração genérica nem é executada automaticamente. Ela falha em caso de conflito e aplica as alterações em uma transação, com tempo de espera por bloqueio limitado a cinco segundos.
+
+Ela foi aplicada à homologação na publicação autorizada registrada em #63. Não a execute novamente sem confirmar o estado do banco e o procedimento revisado.
 
 Antes de qualquer aplicação no banco ativo:
 
@@ -71,4 +101,4 @@ Antes de qualquer aplicação no banco ativo:
 
 O teste sintético `bash deploy/core/tests/test-migracao-homologacao.sh` requer Docker e a imagem local `postgres:16`; cria um banco temporário sem rede e verifica sucesso e rollback transacional em caso de conflito. Ele não substitui o teste de uma cópia atualizada do banco da homologação.
 
-**PENDING_SYNC** Após o aceite do ambiente, sincronize o endereço e o procedimento de acesso com o manual funcional autorizado.
+**PENDING_SYNC — ACCESS_UNKNOWN:** após o aceite do ambiente, o responsável funcional deve sincronizar no manual autorizado o endereço, o acesso e os avisos de indisponibilidade e eventual perda de dados durante recuperação. O Drive funcional não foi validado nesta alteração. Esta documentação não altera contratos do Core, Edge ou PWA; uma futura automação exige nova avaliação de impacto cruzado e atualização das fontes aplicáveis.
