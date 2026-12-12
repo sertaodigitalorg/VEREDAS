@@ -9,3 +9,7 @@ deploy/core/tests/test-compose-gateway.sh text eol=lf
 deploy/core/tests/test-migracao-backup-integrado.sh text eol=lf
 deploy/core/verificar-migracoes.sh text eol=lf
 deploy/core/tests/test-verificar-migracoes.sh text eol=lf
+deploy/core/publicar-homologacao.sh text eol=lf
+deploy/core/operacoes-homologacao.sh text eol=lf
+deploy/core/adotar-baseline-homologacao.sh text eol=lf
+deploy/core/tests/test-publicacao-homologacao.sh text eol=lf

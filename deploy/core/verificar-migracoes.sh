@@ -12,11 +12,13 @@ image=${2:-}
 database=${3:-}
 ledger=${4:-}
 plan=${5:-}
-[[ ( ( $mode == check && $# == 4 ) || ( $mode == next && $# == 5 ) ) &&
+[[ ( ( ( $mode == check || $mode == adotar ) && $# == 4 ) || ( $mode == next && $# == 5 ) ) &&
    $image =~ ^sha256:[0-9a-f]{64}$ && $database =~ ^[0-9a-f]{64}$ ]] ||
-    fail 'Uso: verificar-migracoes.sh check IMAGE_ID CONTAINER_ID REGISTRO; next exige também o plano verificado.'
-[[ -f $ledger && ! -L $ledger && $(stat -c '%u:%a' -- "$ledger") == "$(id -u):600" ]] ||
-    fail 'Registro de integridade ausente ou sem proteção 0600.'
+    fail 'Uso: verificar-migracoes.sh check|adotar IMAGE_ID CONTAINER_ID REGISTRO; next exige também o plano verificado.'
+if [[ $mode != adotar ]]; then
+    [[ -f $ledger && ! -L $ledger && $(stat -c '%u:%a' -- "$ledger") == "$(id -u):600" ]] ||
+        fail 'Registro de integridade ausente ou sem proteção 0600.'
+fi
 if [[ $mode == next ]]; then
     [[ -f $plan && ! -L $plan && $(stat -c '%u:%a' -- "$plan") == "$(id -u):600" ]] ||
         fail 'Plano de verificação ausente ou sem proteção 0600.'
@@ -98,7 +100,7 @@ while IFS= read -r line || [[ -n $line ]]; do
     [[ ${candidate_hashes[$version]+present} && ${candidate_hashes[$version]} == "$hash" ]] ||
         fail "Migração registrada ausente ou alterada: $version."
     ledger_hashes[$version]=$hash
-done < "$ledger"
+done < <( [[ $mode == adotar ]] || cat -- "$ledger" )
 while IFS= read -r version || [[ -n $version ]]; do
     [[ $version =~ $version_pattern && ! ${executed_versions[$version]+present} ]] ||
         fail 'Versão executada inválida ou duplicada.'
@@ -113,26 +115,42 @@ for version in "${!ledger_hashes[@]}"; do
     [[ ${executed_versions[$version]+present} ]] ||
         fail "Migração registrada não consta no banco: $version."
 done
-
-ledger_hash=$(sha256sum "$ledger")
-ledger_hash=${ledger_hash%% *}
+if [[ -f $ledger ]]; then
+    ledger_hash=$(sha256sum "$ledger")
+    ledger_hash=${ledger_hash%% *}
+else
+    ledger_hash=ausente
+fi
 candidate_hash=$(sha256sum "$directory/candidate")
 candidate_hash=${candidate_hash%% *}
 printf 'image %s\ndatabase %s\nledger %s\ncandidate %s\n' \
     "$image" "$database" "$ledger_hash" "$candidate_hash" > "$directory/header"
+if [[ $mode == adotar ]]; then
+    candidate_count=0
+    executed_count=0
+    for _version in "${!candidate_hashes[@]}"; do candidate_count=$((candidate_count + 1)); done
+    for _version in "${!executed_versions[@]}"; do executed_count=$((executed_count + 1)); done
+    [[ $candidate_count == 1 && $executed_count == 1 ]] ||
+        fail 'Adoção exige uma única migração na imagem e no banco.'
+    while IFS= read -r version || [[ -n $version ]]; do
+        printf '%s\t%s\n' "$version" "${candidate_hashes[$version]}"
+    done < "$directory/executed"
+    exit 0
+fi
 
 if [[ $mode == next ]]; then
     expected_header=$(head -n 4 -- "$plan")
     cmp -s -- "$directory/header" <(printf '%s\n' "$expected_header") ||
         fail 'Plano não corresponde à imagem, banco ou registro verificados.'
     [[ $(wc -l < "$plan") -ge 4 ]] || fail 'Plano de verificação incompleto.'
+    grep -Fxq 'pending' "$plan" || fail 'Plano sem seção de pendências.'
     declare -A planned_versions
     while IFS=$'\t' read -r version hash || [[ -n ${version:-} ]]; do
         [[ ${candidate_hashes[$version]+present} && $hash == "${candidate_hashes[$version]}" &&
            ! ${planned_versions[$version]+present} ]] ||
             fail 'Plano contém versões inválidas ou duplicadas.'
         planned_versions[$version]=1
-    done < <(tail -n +5 -- "$plan")
+    done < <(awk 'found {print} /^pending$/ {found=1}' "$plan")
     for version in "${!planned_versions[@]}"; do
         [[ ${executed_versions[$version]+present} ]] ||
             fail "Migração do plano não consta no banco após a execução: $version."
@@ -149,4 +167,10 @@ else
     while IFS= read -r version || [[ -n $version ]]; do
         printf '%s\t%s\n' "$version" "${candidate_hashes[$version]}"
     done < "$directory/executed"
+    printf 'pending\n'
+    while IFS=$'\t' read -r version hash; do
+        if [[ ! ${executed_versions[$version]+present} ]]; then
+            printf '%s\t%s\n' "$version" "$hash"
+        fi
+    done < "$directory/candidate"
 fi

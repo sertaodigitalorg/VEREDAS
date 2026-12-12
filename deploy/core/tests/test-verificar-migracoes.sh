@@ -74,6 +74,8 @@ expect_failure 'Metadados Doctrine ausentes' check "$image" "$database" "$ledger
 docker exec "$database" psql -U veredas -d veredas -v ON_ERROR_STOP=1 \
     -c 'CREATE TABLE doctrine_migration_versions (version varchar(191) PRIMARY KEY);'
 bash "$script" check "$image" "$database" "$ledger" > "$directory/plan"
+grep -Fxq pending "$directory/plan"
+grep -Fq $'DoctrineMigrations\\Version20990101000000\t' "$directory/plan"
 docker exec -i "$database" psql -U veredas -d veredas -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO doctrine_migration_versions VALUES ('DoctrineMigrations\Version20990101000000');
 SQL
@@ -105,4 +107,15 @@ docker exec -i "$database" psql -U veredas -d veredas -v ON_ERROR_STOP=1 <<'SQL'
 DELETE FROM doctrine_migration_versions WHERE version = 'DoctrineMigrations\Version20990101000000';
 SQL
 expect_failure 'não consta no banco' check "$image" "$database" "$ledger"
-echo 'Metadados ausentes, versões desconhecidas, alterações e registro de migrações verificados.'
+expect_failure 'uma única migração' adotar "$image" "$database" "$directory/ledger.inexistente"
+docker exec -i "$database" psql -U veredas -d veredas -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO doctrine_migration_versions VALUES ('DoctrineMigrations\Version20990101000000');
+SQL
+bash "$script" adotar "$image" "$database" "$directory/ledger.inexistente" > "$ledger.next"
+[[ $(wc -l < "$ledger.next") == 1 ]]
+grep -Eq $'^DoctrineMigrations\\\\Version20990101000000\t[0-9a-f]{64}$' "$ledger.next"
+mv -- "$ledger.next" "$ledger"
+chmod 600 "$ledger"
+bash "$script" check "$image" "$database" "$ledger" > "$directory/plan"
+[[ $(awk 'found {print} /^pending$/ {found=1}' "$directory/plan" | wc -l) == 0 ]]
+echo 'Metadados ausentes, versões desconhecidas, alterações, adoção do baseline e registro de migrações verificados.'

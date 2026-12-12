@@ -11,8 +11,7 @@ image=sha256:0123456789012345678901234567890123456789012345678901234567890123
 
 cleanup() {
     local result=$?
-    rm -f -- "$state/active/phase" "$state/active/phase.new"
-    if [[ -d $state/active ]]; then rmdir -- "$state/active"; fi
+    rm -rf -- "$state/active" "$state/history"
     rm -f -- "$state/lock" "$state/log" "$state/gate"
     rmdir -- "$state"
     rm -f -- "$controller" "$actions"
@@ -33,7 +32,7 @@ printf '%s\n' "$step" >> "$state/log"
 if [[ $step != preparar && $step != bloquear && $step != liberar ]]; then
     [[ $(<"$state/gate") == blocked ]]
 fi
-if [[ ${TEST_FAIL_RECOVERY:-} == yes && $step == recuperar_backup ]]; then exit 1; fi
+if [[ ${TEST_FAIL_RECOVERY:-} == yes && $step == recuperar_migracao_falha ]]; then exit 1; fi
 if [[ ${TEST_FAIL_AT:-} == "$step" ]]; then exit 1; fi
 case "$step" in
     bloquear) printf blocked > "$state/gate" ;;
@@ -46,8 +45,7 @@ ACTIONS
 chmod 700 "$actions"
 
 reset_state() {
-    rm -f -- "$state/active/phase" "$state/active/phase.new"
-    if [[ -d $state/active ]]; then rmdir -- "$state/active"; fi
+    rm -rf -- "$state/active" "$state/history"
     rm -f -- "$state/log" "$state/gate"
 }
 
@@ -69,10 +67,11 @@ run_case() {
 }
 
 run_case '' 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar' 0
-[[ $(<"$state/gate") == open && ! -e $state/active ]]
+[[ $(<"$state/gate") == open && ! -e $state/active && -d $state/history ]]
+[[ $(find "$state/history" -mindepth 2 -maxdepth 2 -name phase | wc -l) == 1 ]]
 
 run_case preparar 'preparar' 1
-[[ ! -e $state/gate && ! -e $state/active ]]
+[[ ! -e $state/gate && ! -e $state/active && -d $state/history ]]
 
 run_case bloquear 'preparar,bloquear' 1
 [[ ! -e $state/gate && -d $state/active ]]
@@ -83,20 +82,20 @@ run_case backup 'preparar,bloquear,parar,backup,recuperar_sem_migracao,liberar' 
 run_case simular 'preparar,bloquear,parar,backup,validar_backup,simular,recuperar_sem_migracao,liberar' 1
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
-run_case migrar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_backup,liberar' 1
+run_case migrar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_migracao_falha,liberar' 1
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
-run_case registrar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,recuperar_backup,liberar' 1
+run_case registrar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,recuperar_pos_migracao,liberar' 1
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
-run_case testar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,recuperar_backup,liberar' 1
+run_case testar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,recuperar_pos_migracao,liberar' 1
 [[ $(<"$state/gate") == open && ! -e $state/active ]]
 
 reset_state
 status=0
 TEST_FAIL_AT=migrar TEST_FAIL_RECOVERY=yes bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1 || status=$?
 [[ $status == 1 && $(<"$state/gate") == blocked && -d $state/active ]]
-check_log 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_backup'
+check_log 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_migracao_falha'
 
 run_case liberar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar' 1
 [[ $(<"$state/gate") == blocked && -d $state/active ]]

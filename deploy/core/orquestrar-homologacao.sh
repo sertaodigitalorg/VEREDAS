@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+
 set -euo pipefail
 umask 077
 
@@ -50,8 +51,14 @@ phase() {
 }
 
 finish() {
-    rm -- "$state/active/phase" || return 1
-    rmdir -- "$state/active" || return 1
+    local archive_dir="$state/history" archive
+    mkdir -p -- "$archive_dir" || return 1
+    chmod 700 "$archive_dir" || return 1
+    archive="$archive_dir/$(date -u +%Y%m%dT%H%M%SZ)-$release-$$"
+    [[ ! -e $archive && ! -L $archive ]] || return 1
+    mv -- "$state/active" "$archive" || return 1
+    sync -f "$archive" || return 1
+    sync -f "$archive_dir" || return 1
     sync -f "$state" || return 1
 }
 
@@ -76,8 +83,11 @@ recover() {
 }
 
 if ! run preparar; then
-    finish
-    echo 'Preparação falhou; nenhuma janela foi iniciada.' >&2
+    if ! finish; then
+        echo 'Preparação falhou e o journal não pôde ser arquivado; transação preservada.' >&2
+    else
+        echo 'Preparação falhou; nenhuma janela foi iniciada.' >&2
+    fi
     exit 1
 fi
 if ! run bloquear; then
@@ -93,9 +103,15 @@ for step in parar backup validar_backup simular; do
         exit 1
     fi
 done
-for step in migrar registrar ativar testar; do
+if ! run migrar; then
+    if ! recover recuperar_migracao_falha; then
+        echo 'Intervenção necessária antes de outra publicação.' >&2
+    fi
+    exit 1
+fi
+for step in registrar ativar testar; do
     if ! run "$step"; then
-        if ! recover recuperar_backup; then
+        if ! recover recuperar_pos_migracao; then
             echo 'Intervenção necessária antes de outra publicação.' >&2
         fi
         exit 1

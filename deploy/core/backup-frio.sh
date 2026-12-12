@@ -81,8 +81,16 @@ case ${1:-} in
         verify_backup "$directory"
         echo 'Backup frio criado e checksums verificados; restauração ainda precisa ser testada.'
         ;;
-    extract)
-        [[ $# == 3 ]] || fail 'Uso: backup-frio.sh extract DIRETORIO IMAGEM'
+    extract|extract-to)
+        if [[ $1 == extract ]]; then
+            [[ $# == 3 ]] || fail 'Uso: backup-frio.sh extract DIRETORIO IMAGEM'
+        else
+            [[ $# == 5 ]] || fail 'Uso: backup-frio.sh extract-to DIRETORIO IMAGEM VOLUME_DB VOLUME_CHECKLISTS'
+            [[ $4 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $5 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $4 != "$5" ]] || fail 'Nomes de volumes de recuperação inválidos.'
+            if docker volume inspect "$4" > /dev/null 2>&1 || docker volume inspect "$5" > /dev/null 2>&1; then
+                fail 'Volume de recuperação já existe; use um nome novo.'
+            fi
+        fi
         directory=$2
         image=$3
         verify_backup "$directory"
@@ -104,9 +112,17 @@ case ${1:-} in
             exit "$result"
         }
         trap cleanup_failed_extract EXIT
-        database=$(docker volume create --label io.veredas.backup-recovery=database)
+        if [[ $1 == extract-to ]]; then
+            database=$(docker volume create --label io.veredas.backup-recovery=database "$4")
+        else
+            database=$(docker volume create --label io.veredas.backup-recovery=database)
+        fi
         echo "Volume de recuperação do banco: $database" >&2
-        checklists=$(docker volume create --label io.veredas.backup-recovery=checklists)
+        if [[ $1 == extract-to ]]; then
+            checklists=$(docker volume create --label io.veredas.backup-recovery=checklists "$5")
+        else
+            checklists=$(docker volume create --label io.veredas.backup-recovery=checklists)
+        fi
         echo "Volume de recuperação dos arquivos: $checklists" >&2
         extract_volume "$database" "$image" "$directory/database.tar.gz"
         extract_volume "$checklists" "$image" "$directory/checklists.tar.gz"
