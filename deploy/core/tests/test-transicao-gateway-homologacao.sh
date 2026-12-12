@@ -64,6 +64,9 @@ printf '%s\n' \
   "PUBLIC_ORIGIN=http://127.0.0.1:$port" \
   "CORE_HTTP_PORT=$port" > "$install_dir/homologacao.env"
 chmod 600 "$install_dir/homologacao.env"
+old_compose_sha=$(sha256sum "$install_dir/compose.yaml" | cut -d' ' -f1)
+old_publisher_sha=$(sha256sum "$install_dir/publicar-homologacao.sh" | cut -d' ' -f1)
+old_env_sha=$(sha256sum "$install_dir/homologacao.env" | cut -d' ' -f1)
 
 base_compose up -d --wait --wait-timeout 120 db
 base_compose run --rm --no-deps --user www-data -T core-web \
@@ -93,6 +96,51 @@ grep -q 'publicador anterior sintetico' "$install_dir/publicar-homologacao.sh"
 : > "$old_release"
 wait "$old_process"
 grep -q 'publicador anterior sintetico' "$directory/old-publisher.out"
+
+assert_files_restored() {
+  [[ $(sha256sum "$install_dir/compose.yaml" | cut -d' ' -f1) == "$old_compose_sha" ]]
+  [[ $(sha256sum "$install_dir/publicar-homologacao.sh" | cut -d' ' -f1) == "$old_publisher_sha" ]]
+  [[ $(sha256sum "$install_dir/homologacao.env" | cut -d' ' -f1) == "$old_env_sha" ]]
+  [[ ! -e $install_dir/compose.gateway.yaml && ! -e $install_dir/gateway-state ]]
+  if compgen -G "$install_dir/.gateway-transition-stage-*" > /dev/null; then
+    echo 'Staging temporário permaneceu após rollback.' >&2
+    return 1
+  fi
+  [[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health") == 200 ]]
+}
+
+inject_during_move() {
+  local mode=$1 expected=$2 fake_dir="$directory/fake-mv-$1" status=0
+  mkdir -p "$fake_dir"
+  cat > "$fake_dir/mv" <<'FAKE_MV'
+#!/usr/bin/env bash
+set -euo pipefail
+count=0
+[[ ! -f $TEST_MV_COUNTER ]] || read -r count < "$TEST_MV_COUNTER"
+count=$((count + 1))
+printf '%s\n' "$count" > "$TEST_MV_COUNTER"
+if [[ $count == 3 ]]; then
+  if [[ $TEST_MV_MODE == fail ]]; then exit 97; fi
+  "$REAL_MV" "$@"
+  kill -TERM "$PPID"
+  sleep 0.2
+  exit 0
+fi
+exec "$REAL_MV" "$@"
+FAKE_MV
+  chmod 700 "$fake_dir/mv"
+  TEST_MV_COUNTER="$fake_dir/count" TEST_MV_MODE="$mode" REAL_MV=$(command -v mv) \
+    PATH="$fake_dir:$PATH" bash "$root/deploy/core/instalar-gateway-homologacao.sh" \
+      "$install_dir" "$gateway_id" "$project" ATIVAR-GATEWAY > "$fake_dir/output" 2>&1 || status=$?
+  [[ $status == "$expected" ]] || { cat "$fake_dir/output" >&2; echo "Status inesperado na injeção $mode: $status" >&2; return 1; }
+  grep -q 'Arquivos anteriores restaurados antes da troca da topologia' "$fake_dir/output"
+  assert_files_restored
+}
+
+# Falha de comando e TERM são injetados depois de dois arquivos ativos já terem
+# sido substituídos, antes da atualização do ambiente e do gateway-state.
+inject_during_move fail 97
+inject_during_move term 143
 
 # Simula uma publicação anterior que já detém a trava: a instalação deve aguardar,
 # sem alterar arquivos ou topologia, e avançar somente depois da liberação.

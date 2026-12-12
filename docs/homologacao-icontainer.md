@@ -33,7 +33,7 @@ sudo /CAMINHO/STAGING/deploy/core/instalar-gateway-homologacao.sh \
   ATIVAR-GATEWAY
 ```
 
-O instalador adquire `/opt/veredas-homologacao/.publicacao.lock`, valida a topologia anterior, os volumes e a imagem, guarda uma cópia protegida dos arquivos ativos, instala o pacote por renomeação, adiciona ao ambiente somente `GATEWAY_IMAGE=<ID exato>`, inicia o gateway fechado e confirma as sondas privadas antes de reabrir o acesso. Se a topologia nova não for validada, remove-a e restaura automaticamente o Compose, o ambiente e o publicador anteriores, reutilizando os mesmos volumes.
+O instalador adquire `/opt/veredas-homologacao/.publicacao.lock`, valida a topologia anterior, os volumes e a imagem, guarda uma cópia protegida dos arquivos ativos, instala o pacote por renomeação, adiciona ao ambiente somente `GATEWAY_IMAGE=<ID exato>`, inicia o gateway fechado e confirma as sondas privadas antes de reabrir o acesso. A proteção de rollback é ativada antes da primeira substituição de arquivo; falha ou sinal durante a troca restaura arquivos e ambiente e remove o staging temporário. Se a topologia nova não for validada, remove-a e restaura automaticamente o Compose, o ambiente e o publicador anteriores, reutilizando os mesmos volumes.
 
 Um processo que tenha aberto o publicador antigo antes da substituição poderia continuar com o código antigo depois de aguardar a trava. Por isso o instalador recusa a transição se encontrar um publicador já iniciado. Confirme também que não há execução de homologação em andamento ou na fila antes da janela. Se o deploy automático permanecer habilitado por decisão operacional, uma nova execução iniciada depois da substituição usará o publicador novo e aguardará a trava; não desative ou altere a variável sem autorização.
 

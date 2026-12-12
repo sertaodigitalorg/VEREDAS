@@ -17,7 +17,8 @@ source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target_mode=$(stat -c '%a' -- "$target")
 (( (8#$target_mode & 8#022) == 0 )) || fail 'Diretório ativo gravável por outros usuários.'
 
-for command in docker curl flock pgrep sha256sum sync stat awk grep sed cut head paste tr install realpath; do
+for command in docker curl flock pgrep sha256sum sync stat awk grep sed cut head tail wc paste tr \
+  install realpath date cp mv rm rmdir mkdir chmod; do
   command -v "$command" > /dev/null || fail "Comando necessário ausente: $command"
 done
 
@@ -88,32 +89,33 @@ done
 
 timestamp=$(date -u +%Y%m%dT%H%M%SZ)
 backup=$target/.gateway-transition-backup-$timestamp-$$
-mkdir -- "$backup"
-chmod 700 "$backup"
-printf '%s\n' "$previous_image" > "$backup/previous-image"
-printf '%s\n' "$postgres_image" > "$backup/postgres-image"
-printf '%s\n' "$db_volume" > "$backup/db-volume"
-printf '%s\n' "$files_volume" > "$backup/checklist-volume"
-
 managed=("${assets[@]}" homologacao.env homologacao-operacoes.conf migracoes-reversiveis.txt)
-for file in "${managed[@]}"; do
-  if [[ -e $target/$file || -L $target/$file ]]; then
-    [[ -f $target/$file && ! -L $target/$file ]] || fail "Arquivo ativo inválido: $file"
-    cp -p -- "$target/$file" "$backup/$file"
-    printf '%s\n' "$file" >> "$backup/present"
-  else
-    printf '%s\n' "$file" >> "$backup/absent"
-  fi
-done
-chmod 600 "$backup"/*
-sync -f "$backup"
-
 transition_started=false
-installed=false
+changes_started=false
+stage=
+
+cleanup_stage() {
+  [[ -n $stage && -d $stage && ! -L $stage ]] || return 0
+  local file
+  for file in "${assets[@]}"; do rm -f -- "$stage/$file"; done
+  rmdir -- "$stage"
+}
+cleanup_unused_backup() {
+  [[ -d $backup && ! -L $backup ]] || return 0
+  local file
+  for file in "${managed[@]}" previous-image postgres-image db-volume checklist-volume present absent; do
+    rm -f -- "$backup/$file"
+  done
+  rmdir -- "$backup"
+}
 rollback() {
-  local result=$?
-  trap - EXIT INT TERM
-  if [[ $installed == true ]]; then
+  local result=$? restore_failed=false file
+  trap - EXIT
+  trap '' INT TERM
+  set +e
+  cleanup_stage
+  rm -f -- "$target/homologacao.env.gateway-new"
+  if [[ $changes_started == true ]]; then
     rm -f -- "$target/gateway-state/open" "$target/gateway-state/open.new"
     if [[ $transition_started == true ]]; then
       CORE_IMAGE="$previous_image" GATEWAY_IMAGE="$gateway_image" \
@@ -121,11 +123,21 @@ rollback() {
         docker compose --project-name "$project" --env-file "$target/homologacao.env" \
           -f "$target/compose.yaml" -f "$target/compose.gateway.yaml" down --remove-orphans > /dev/null 2>&1 || true
     fi
-    while IFS= read -r file; do cp -p -- "$backup/$file" "$target/$file"; done < "$backup/present"
-    while IFS= read -r file; do rm -f -- "$target/$file"; done < "$backup/absent"
+    while IFS= read -r file; do
+      cp -p -- "$backup/$file" "$target/$file" || restore_failed=true
+    done < "$backup/present"
+    while IFS= read -r file; do
+      rm -f -- "$target/$file" || restore_failed=true
+    done < "$backup/absent"
     rm -f -- "$target/gateway-state/open" "$target/gateway-state/open.new"
     rmdir -- "$target/gateway-state" 2>/dev/null || true
-    sync -f "$target"
+    sync -f "$target" || restore_failed=true
+  else
+    cleanup_unused_backup || true
+  fi
+  if [[ $restore_failed == true ]]; then
+    echo "Rollback dos arquivos falhou; mantenha o acesso bloqueado e preserve $backup." >&2
+    exit 1
   fi
   if [[ $transition_started == true ]]; then
     CORE_IMAGE="$previous_image" docker compose --project-name "$project" \
@@ -139,10 +151,33 @@ rollback() {
       exit 1
     fi
     echo "Transição revertida para a topologia anterior; backup preservado em $backup." >&2
+  elif [[ $changes_started == true ]]; then
+    echo "Arquivos anteriores restaurados antes da troca da topologia; backup preservado em $backup." >&2
   fi
   exit "$result"
 }
-trap rollback EXIT INT TERM
+trap rollback EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+mkdir -- "$backup"
+chmod 700 "$backup"
+printf '%s\n' "$previous_image" > "$backup/previous-image"
+printf '%s\n' "$postgres_image" > "$backup/postgres-image"
+printf '%s\n' "$db_volume" > "$backup/db-volume"
+printf '%s\n' "$files_volume" > "$backup/checklist-volume"
+
+for file in "${managed[@]}"; do
+  if [[ -e $target/$file || -L $target/$file ]]; then
+    [[ -f $target/$file && ! -L $target/$file ]] || fail "Arquivo ativo inválido: $file"
+    cp -p -- "$target/$file" "$backup/$file"
+    printf '%s\n' "$file" >> "$backup/present"
+  else
+    printf '%s\n' "$file" >> "$backup/absent"
+  fi
+done
+chmod 600 "$backup"/*
+sync -f "$backup"
 
 stage=$target/.gateway-transition-stage-$$
 mkdir -- "$stage"
@@ -152,8 +187,10 @@ for file in "${assets[@]}"; do
   [[ $file == *.sh ]] && mode=700
   install -m "$mode" -- "$source_dir/$file" "$stage/$file"
 done
+changes_started=true
 for file in "${assets[@]}"; do mv -f -- "$stage/$file" "$target/$file"; done
 rmdir -- "$stage"
+stage=
 
 env_new=$target/homologacao.env.gateway-new
 grep -v '^GATEWAY_IMAGE=' "$target/homologacao.env" > "$env_new"
@@ -167,7 +204,6 @@ chmod 600 "$target/migracoes-reversiveis.txt"
 mkdir -- "$target/gateway-state"
 chmod 755 "$target/gateway-state"
 sync -f "$target"
-installed=true
 
 # Um processo que abriu o publicador antes da troca ainda executaria o código antigo
 # depois de obter a trava. A transição só avança quando nenhum publicador preexistente existe.
