@@ -7,7 +7,7 @@ O primeiro ambiente entrega o Core Web e o painel administrativo, com banco dedi
 ## Preparar a VPS
 
 1. Cadastre o hostname do VEREDAS no DNS e no ICP. Escolha uma porta loopback livre com `sudo ss -lntp`. O exemplo usa `18092`. O proxy HTTPS deve apontar para `http://127.0.0.1:18092`, preservar `Host`, sobrescrever `X-Forwarded-Proto` com o esquema real e aplicar as regras de acesso da homologação.
-2. Preserve primeiro a instalação existente e instale como um único pacote revisado `compose.yaml`, `compose.gateway.yaml`, `gateway-homologacao.conf`, `publicar-homologacao.sh`, `adotar-baseline-homologacao.sh`, `orquestrar-homologacao.sh`, `operacoes-homologacao.sh`, `backup-frio.sh` e `verificar-migracoes.sh` em `/opt/veredas-homologacao`. Valide os checksums antes do uso; mantenha scripts e configuração sem escrita por usuários não autorizados. Os entrypoints mantêm a trava global `.publicacao.lock` no descritor 8 durante toda a orquestração, enquanto o descritor 9 é reservado à trava do journal; isso preserva a exclusão mútua com o publicador anterior. O host precisa de Docker, Compose, `flock`, `curl`, `sha256sum`, `sync`, `stat`, `awk`, `grep`, `sed`, `tac`, `df`, `date`, `cut`, `head`, `wc`, `cmp`, `paste` e `tr`.
+2. Preserve primeiro a instalação existente e trate como um único pacote revisado `compose.yaml`, `compose.gateway.yaml`, `gateway-homologacao.conf`, `publicar-homologacao.sh`, `adotar-baseline-homologacao.sh`, `instalar-gateway-homologacao.sh`, `orquestrar-homologacao.sh`, `operacoes-homologacao.sh`, `backup-frio.sh` e `verificar-migracoes.sh`. Extraia o pacote em staging protegido e use o instalador para copiar os arquivos e fazer a transição inicial sob a mesma trava global da publicação; não extraia diretamente sobre `/opt/veredas-homologacao`. Valide os checksums antes do uso e mantenha scripts e configuração sem escrita por usuários não autorizados. Os entrypoints mantêm a trava global `.publicacao.lock` no descritor 8 durante toda a orquestração, enquanto o descritor 9 é reservado à trava do journal; isso preserva a exclusão mútua com o publicador anterior. O host precisa de Docker, Compose, `flock`, `pgrep`, `curl`, `sha256sum`, `sync`, `stat`, `awk`, `grep`, `sed`, `tac`, `df`, `date`, `cut`, `head`, `wc`, `cmp`, `paste`, `tr`, `install` e `realpath`.
 3. Crie `/opt/veredas-homologacao/homologacao.env` com modo `0600` e valores exclusivos. O Compose usa o projeto `veredas-homologacao`, com rede e volumes próprios e PostgreSQL sem porta publicada.
 4. Autorize uma conta SSH dedicada, sem grupo `docker`, com uma chave exclusiva e as opções `restrict,command="sudo -n /opt/veredas-homologacao/publicar-homologacao.sh"` em `authorized_keys`. Via `visudo`, autorize somente esse script sem argumentos (`/opt/veredas-homologacao/publicar-homologacao.sh ""`). Verifique a chave do servidor pelo console da VPS.
 
@@ -20,6 +20,22 @@ CORE_HTTP_PORT=18092
 ```
 
 ## Inicializar e habilitar a publicação
+
+### Transição inicial para o gateway
+
+A topologia anterior publica o Core diretamente na porta loopback; a topologia segura transfere essa mesma porta ao gateway, remove as portas do Core e do PostgreSQL e separa as redes. Faça essa mudança exclusivamente pelo instalador extraído no staging. Informe o ID local completo da imagem do gateway já revisada: tags são mutáveis e não devem ser repuxadas durante a janela.
+
+```bash
+sudo /CAMINHO/STAGING/deploy/core/instalar-gateway-homologacao.sh \
+  /opt/veredas-homologacao \
+  sha256:ID_LOCAL_EXATO_DA_IMAGEM_GATEWAY \
+  veredas-homologacao \
+  ATIVAR-GATEWAY
+```
+
+O instalador adquire `/opt/veredas-homologacao/.publicacao.lock`, valida a topologia anterior, os volumes e a imagem, guarda uma cópia protegida dos arquivos ativos, instala o pacote por renomeação, adiciona ao ambiente somente `GATEWAY_IMAGE=<ID exato>`, inicia o gateway fechado e confirma as sondas privadas antes de reabrir o acesso. Se a topologia nova não for validada, remove-a e restaura automaticamente o Compose, o ambiente e o publicador anteriores, reutilizando os mesmos volumes.
+
+Um processo que tenha aberto o publicador antigo antes da substituição poderia continuar com o código antigo depois de aguardar a trava. Por isso o instalador recusa a transição se encontrar um publicador já iniciado. Confirme também que não há execução de homologação em andamento ou na fila antes da janela. Se o deploy automático permanecer habilitado por decisão operacional, uma nova execução iniciada depois da substituição usará o publicador novo e aguardará a trava; não desative ou altere a variável sem autorização.
 
 O primeiro push em `integration` gera o artefato `core-<commit>` após a validação. Baixe `core.tar.gz` desse artefato para a VPS e compare a tag e o ID da imagem carregada com o CI. Como operador autorizado, inicie o banco dedicado com o digest configurado no arquivo de ambiente.
 
@@ -60,7 +76,7 @@ Esse comando é manual, exige a imagem contendo somente o baseline inicial e man
 
 No repositório oficial, crie o ambiente `homologacao` no GitHub Actions e restrinja deploys à `integration`. Configure as variáveis do ambiente `ICP_SSH_HOST`, `ICP_SSH_USER` e `ICP_SSH_PORT` (opcional, padrão `22`) e os segredos `ICP_SSH_KEY` e `ICP_SSH_KNOWN_HOSTS`. Para uma porta SSH fora do padrão, use `[hostname]:porta` na entrada verificada de `known_hosts`.
 
-Não defina `VEREDAS_HOMOLOGACAO_ENABLED=true` enquanto o fluxo seguro manual deste documento não tiver sido instalado e validado de ponta a ponta na VPS. Depois dessa validação e de revisão específica do workflow, a variável poderá ser habilitada nas variáveis **do repositório**. A VPS precisa alcançar o hostname HTTPS para testar a publicação pelo ICP. Se houver filtro por origem, inclua a origem de saída da VPS na regra de homologação.
+Por padrão, não defina `VEREDAS_HOMOLOGACAO_ENABLED=true` enquanto o fluxo seguro manual deste documento não tiver sido instalado e validado de ponta a ponta na VPS. Se uma decisão operacional explícita exigir mantê-la habilitada durante a transição, use somente o instalador serializado acima, confirme ausência de execução em andamento ou na fila e não altere a variável sem nova autorização. Depois da validação e de revisão específica do workflow, a variável poderá permanecer habilitada nas variáveis **do repositório**. A VPS precisa alcançar o hostname HTTPS para testar a publicação pelo ICP. Se houver filtro por origem, inclua a origem de saída da VPS na regra de homologação.
 
 ## Operação
 
@@ -87,7 +103,7 @@ O PR #75 contém uma implementação candidata do fluxo seguro manual. Ela ainda
 
 O controlador candidato bloqueia o acesso e as escritas durante toda a janela, cria e restaura backups em volumes isolados, simula a atualização em clone, valida migrations e só libera o gateway depois dos testes. Antes da liberação, uma falha transacional comprovadamente revertida pode retornar sem troca física; falhas posteriores usam `down()` somente para migrations explicitamente autorizadas como reversíveis e, nos demais casos, restauram banco e checklists em volumes novos. Após a liberação dos usuários, não é seguro restaurar automaticamente um snapshot sem avaliar novas escritas.
 
-O overlay `deploy/core/compose.gateway.yaml` e a configuração `deploy/core/gateway-homologacao.conf` continuam experimentais, mas agora são integrados ao controlador candidato quando todos os arquivos seguros e `gateway-state/` estão presentes. Presença parcial bloqueia a publicação. O gateway responde 503 quando `gateway-state/open` não existe e oferece apenas as sondas internas de saúde e login. Não instale esses arquivos isoladamente na VPS. O teste `bash deploy/core/tests/test-gateway-homologacao.sh` usa containers e rede descartáveis.
+O overlay `deploy/core/compose.gateway.yaml` e a configuração `deploy/core/gateway-homologacao.conf` continuam pendentes de validação na VPS real, mas são integrados ao controlador candidato quando todos os arquivos seguros e `gateway-state/` estão presentes. Presença parcial bloqueia a publicação. O gateway responde 503 quando `gateway-state/open` não existe e oferece apenas as sondas internas de saúde e login. Não instale esses arquivos isoladamente na VPS. O teste `bash deploy/core/tests/test-gateway-homologacao.sh` valida o bloqueio em containers descartáveis; `test-transicao-gateway-homologacao.sh` parte da topologia antiga e valida a troca preservando dados e checklist; `test-transicao-gateway-rollback.sh` confirma o retorno automático quando o gateway novo não atende.
 
 O overlay separa as redes frontend e backend, não publica portas do Core ou PostgreSQL e requer os nomes dos volumes externos em `HOMOLOGACAO_DB_VOLUME` e `HOMOLOGACAO_CHECKLIST_VOLUME`. O teste `bash deploy/core/tests/test-compose-gateway.sh` verifica a configuração expandida, mas não prova ausência de outros clientes Docker, nem substitui um teste de isolamento da instalação real.
 

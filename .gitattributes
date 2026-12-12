@@ -14,3 +14,6 @@ deploy/core/operacoes-homologacao.sh text eol=lf
 deploy/core/adotar-baseline-homologacao.sh text eol=lf
 deploy/core/tests/test-publicacao-homologacao.sh text eol=lf
 deploy/core/tests/test-trava-publicacao.sh text eol=lf
+deploy/core/instalar-gateway-homologacao.sh text eol=lf
+deploy/core/tests/test-transicao-gateway-homologacao.sh text eol=lf
+deploy/core/tests/test-transicao-gateway-rollback.sh text eol=lf
