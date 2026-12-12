@@ -19,8 +19,10 @@ if [[ $(docker image inspect --format '{{.Id}}' "$image_id") != "$image_id" ]]; 
     exit 1
 fi
 
-exec 9>.publicacao.lock
-flock -w 300 9
+# O descritor 8 fica reservado para a trava global, inclusive depois do exec.
+# O orquestrador usa o descritor 9 para a trava transacional do journal.
+exec 8>.publicacao.lock
+flock -w 300 8
 state="$(pwd)/publicacao-state"
 [[ ! -L $state ]] || { echo 'Diretório de estado inválido.' >&2; exit 1; }
 mkdir -p -- "$state"

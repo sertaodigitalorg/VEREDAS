@@ -4,8 +4,10 @@ set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 umask 077
-exec 9>.publicacao.lock
-flock -w 300 9
+# O descritor 8 fica reservado para a trava global, inclusive depois do exec.
+# O orquestrador usa o descritor 9 para a trava transacional do journal.
+exec 8>.publicacao.lock
+flock -w 300 8
 
 # A primeira linha identifica a imagem. O restante de stdin é o docker save comprimido.
 IFS=' ' read -r release image_id extra
