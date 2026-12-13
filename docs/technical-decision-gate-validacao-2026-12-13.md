@@ -1,0 +1,43 @@
+# Gate técnico do MVP municipal — validação de 13/12/2026
+
+Proposta para revisão na [issue #2](https://github.com/sertaodigitalorg/VEREDAS/issues/2). Complementa o [gate técnico](technical-decision-gate-mvp-1.0.md).
+
+## Evidências locais
+
+| Verificação | Resultado |
+| --- | --- |
+| Perfil de produção | `docker compose -f deploy/core/compose.yaml config --services` devolveu somente `db` e `core-web`, com valores descartáveis. O Core publica no loopback e o PostgreSQL fica na rede privada. |
+| Motorista autenticado | Core `ea7d4276`, PHP 8.4, PHPUnit 11.5 e SQLite descartável. `php vendor/bin/phpunit tests/Api/Controller/DriverAuthControllerTest.php` passou com 6 testes e 121 asserções em container sem rede. A suíte cobre login, reserva, saída e devolução com quilometragem e fotos sintéticas. |
+| Administração | A execução conjunta com `SupervisorOnboardingControllerTest.php` teve 10 testes, 142 asserções, 1 erro e 2 falhas. Houve HTTP 500 ao resolver Iconify no rendering do admin sem rede. O fluxo autenticado do admin ainda requer reexecução. |
+| Backup de banco | Um PostgreSQL 16 descartável restaurou uma tabela sintética com `pg_dump -Fc` e `pg_restore --exit-on-error`; a consulta retornou o valor original. Ainda falta exercitar a restauração conjunta do banco municipal sintético, dos arquivos de evidência e da configuração. |
+| Celular por HTTPS | Pendência. No PWA `f82a227`, a API do motorista aponta para `localhost:8000`. A validação no celular precisa de origem de API apropriada à instalação, certificado confiável e aparelho com câmera. |
+
+## Proposta de produção e recuperação
+
+- Reutilizar [deploy/core](../deploy/core/README.md). Fixar imagem/digest, configuração e migrações por release. O Core, PostgreSQL e o proxy HTTPS formam o perfil mínimo. Edge e IA entram em perfis opcionais. Tratar ícones usados nos fluxos essenciais como assets locais.
+- Servir o PWA por HTTPS e configurar a API pelo ambiente ou roteá-la na mesma origem. Validar host e proxy confiáveis, cookies seguros, CORS quando houver duas origens, concessão de câmera e bloqueio de usuários sem vínculo.
+- Usar segredo Symfony, senha do banco e credenciais de dispositivos exclusivos por instalação, fornecidos fora do Git. Registrar versões e evidências sanitizadas no PR.
+- Antes de migrar, gerar backup consistente do PostgreSQL e do armazenamento privado de evidências, com manifesto de versão, hashes e cópia externa protegida. Ensaiar a restauração em rede isolada e conferir contagens, vínculos do checklist e hashes das fotos. Definir RPO, RTO e retenção com o responsável municipal. Documentar rollback da imagem e do schema conforme a compatibilidade de cada release.
+- Aceite funcional no celular: com Edge e Ollama ausentes, entrar como admin e confirmar o escopo, entrar como motorista sintético, reservar veículo, registrar saída e devolução com fotos, verificar histórico e evidências no perfil autorizado e confirmar bloqueio de outro operador. Registrar versão, navegador, certificado, comandos e resultado.
+
+## SDKA, ADRs e backlog proposto
+
+A Skill VEREDAS foi localizada no índice central com status `inactive`. Foram localizadas instruções AGENTS.md nas quatro árvores de `community`. Revisar o roteamento com a SDKA e submeter a eventual ativação em PR próprio, após as evidências do gate. Preservar a separação entre MASTER funcional, MASTER técnico e exportações.
+
+| Componente | Proposta para revisão |
+| --- | --- |
+| VEREDAS | ADR do perfil mínimo, origem HTTPS e recuperação; vincular ADR de checklists existente e roteiro de homologação às issues #2, #24, #25 e #83. |
+| Core | ADR de exclusividade transacional, idempotência, RBAC organizacional e migração de referência de veículo. Backlog de assets locais e testes autenticados de admin, API e restauração com evidências. |
+| PWA | Configuração de origem pública da API, estados da fila offline e teste em celular por HTTPS. |
+| Edge | ADR de provisionamento, credencial individual, rotação e revogação, reconciliação e comportamento offline por escopo. O componente permanece opcional no MVP. |
+| SDKA | Conferir instruções nos quatro repositórios e revisar o índice e a Skill em PR próprio. |
+
+## Impacto entre camadas e encaminhamento
+
+| Camada | Impacto e próxima verificação |
+| --- | --- |
+| MASTER funcional no Drive | Conferir quais fluxos exigem hardware, os requisitos de evidência e os critérios de aceitação em celular. A solicitação menciona 12/02/2026 e a issue cita 02/12/2026. A leitura do arquivo oficial não foi concluída. Confirmar versão e data com o acervo antes de reconciliar os requisitos. |
+| MASTER técnico no GitHub | Revisar este PR e encaminhar cada decisão ao repositório responsável, mantendo a issue #2 como trilha de evidências. Merge exige revisão separada. |
+| GPT_SOURCE derivado | PENDING_SYNC. Em tarefa separada, o mantenedor com acesso deve identificar e versionar a baseline oficial, aplicar as decisões aprovadas ao MASTER correspondente e regenerar o pacote derivado. Registrar IDs das fontes, versões, data e link de retorno na issue #2. |
+
+[Baseline referenciada pelo gate](https://drive.google.com/file/d/1RGDMFhMf6TBoMBVWtAKZZ9P30JDIVxUv/view) · [Governança SDKA](https://github.com/sertaodigitalorg/SD-Knowledge/blob/main/docs/TECHNICAL_DECISION_GOVERNANCE.md)
