@@ -19,10 +19,12 @@ correção está autorizado a ser mesclado por este relatório.
 | T05.2 | PASS com ressalva | PR #92; run `49061390079`; origem inválida e conflito de merge |
 | T05.3 | PASS com ressalva | PR #93; run `49061393344`; `community -> main` inválida e com conflito |
 | T07.1 | PASS | PR #94; issue válida e merge bloqueado sem aprovação |
+| T07.6 | PENDING | PR #96; conversa `isResolved=false`, mas falta aprovação para isolar a causa do bloqueio |
 | T07.7 | PASS | Falha do check obrigatório comprovada no T04 |
 | T09–T12 | PASS por inspeção | Non-fast-forward, exclusão e bypass bloqueados; somente merge commit |
 
-Os PRs #90–#94 permanecem abertos e não devem ser mesclados. Testes que exigem
+Os PRs #90–#94 e #96 permanecem abertos e não devem ser mesclados. O PR #96 usa
+uma alteração documental temporária sem impacto funcional. Testes que exigem
 outras identidades e aprovações humanas permanecem pendentes.
 
 ## Achados
