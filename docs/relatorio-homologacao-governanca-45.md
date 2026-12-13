@@ -75,7 +75,7 @@ check obrigatório de governança.
 A correção impede que uma execução válida para o mesmo SHA aprove o contexto
 enquanto houver outro PR aberto inválido. A homologação funcional após merge em
 `community` ainda deve repetir o cenário de SHA compartilhado, porque o workflow
-de `pull_request_target` é carregado da branch padrão. A nova política só se torna
+de `pull_request_target` é carregado da branch padrão. A nova lógica só se torna
 efetiva depois de uma adoção controlada na `main`, que não integra esta atividade.
 
 T06 e os cenários de aprovação dos Guardiões dependem de colaboradores distintos.
