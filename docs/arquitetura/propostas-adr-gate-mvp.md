@@ -18,6 +18,14 @@
 - **Consequências e aceite:** testar concorrência real, repetição e conflito de payload, vigência/revogação, segregação e migração de dados sintéticos; proteger consultas, detalhes e evidências. Dependências: organizações #16, APIs #11 e gate #2/#6; sem presumir permissões de contas atuais.
 - **Backlog:** [Core #26](https://github.com/sertaodigitalorg/VEREDAS-Core/issues/26), [VEREDAS #17](https://github.com/sertaodigitalorg/VEREDAS/issues/17) e [#24](https://github.com/sertaodigitalorg/VEREDAS/issues/24).
 
+## Core — organizações e hierarquia
+
+- **Problema:** [#16](https://github.com/sertaodigitalorg/VEREDAS/issues/16) precisa representar órgãos, autarquias e unidades na mesma instância municipal. No Core `ea7d4276`, não foi identificado modelo de organização ou de hierarquia; operador de transporte não substitui órgão. A estrutura administrativa é distinta das instalações físicas.
+- **Proposta para revisão:** cada organização tem no máximo um superior direto, podendo não ter superior; essa cardinalidade foi escolhida pelo solicitante em 13/12/2026. Tipos organizacionais devem ser configuráveis. A relação deve impedir ciclos diretos e indiretos, inclusive em alterações concorrentes. Saúde e Educação podem coexistir sem que compartilhar uma instalação conceda acesso entre elas.
+- **Alternativas e decisões pendentes:** múltiplos superiores aumentariam a complexidade da hierarquia e não foram escolhidos. Definir no ADR do Core a forma de persistência e a proteção transacional contra ciclos, política de inativação e alteração de superior, representação da raiz municipal e efeitos de mudanças nos vínculos históricos. Não inferir órgão ou permissões a partir de dados atuais.
+- **Aceite:** com dados sintéticos, criar Saúde e Educação e suas unidades; validar tipos configuráveis, navegação dos vínculos, rejeição de autorreferência e ciclos indiretos, concorrência de alterações e preservação dos dados históricos conforme política aprovada. Testar também acesso administrativo autorizado e recusa aos demais perfis. Esses testes ainda não foram implementados.
+- **Dependências:** concessões e escopos pertencem à [#17](https://github.com/sertaodigitalorg/VEREDAS/issues/17), instalações à [#18](https://github.com/sertaodigitalorg/VEREDAS/issues/18) e lotação de motoristas à [#20](https://github.com/sertaodigitalorg/VEREDAS/issues/20). A proposta não implementa autorização nem migra cadastros existentes. Revisão pelo gate #2/#6 e PR no Core continuam necessários.
+
 ## PWA — origem HTTPS e comportamento offline
 
 - **Problema:** endereço `localhost` não representa a API acessível pelo celular; uma fila offline não equivale a uma operação aceita pelo Core.
