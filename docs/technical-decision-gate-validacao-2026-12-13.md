@@ -25,6 +25,8 @@ Proposta para revisão na [issue #2](https://github.com/sertaodigitalorg/VEREDAS
 
 A Skill VEREDAS foi localizada no índice central com status `inactive`. Foram localizadas instruções AGENTS.md nas quatro árvores de `community`. Revisar o roteamento com a SDKA e submeter a eventual ativação em PR próprio, após as evidências do gate. Preservar a separação entre MASTER funcional, MASTER técnico e exportações.
 
+Os [rascunhos de ADR por componente](arquitetura/propostas-adr-gate-mvp.md) registram alternativas, testes e dependências para revisão; não são decisões aprovadas.
+
 | Componente | Proposta para revisão |
 | --- | --- |
 | [VEREDAS #9](https://github.com/sertaodigitalorg/VEREDAS/issues/9) | ADR do perfil mínimo, origem HTTPS e recuperação; vincular ADR de checklists existente e roteiro de homologação às issues #2, #24, #25 e #83. |
@@ -37,7 +39,7 @@ A Skill VEREDAS foi localizada no índice central com status `inactive`. Foram l
 
 | Camada | Impacto e próxima verificação |
 | --- | --- |
-| MASTER funcional no Drive | Conferir quais fluxos exigem hardware, os requisitos de evidência e os critérios de aceitação em celular. A solicitação menciona 12/02/2026 e a issue cita 02/12/2026. A leitura do arquivo oficial não foi concluída. Confirmar versão e data com o acervo antes de reconciliar os requisitos. |
+| MASTER funcional no Drive | Baseline consultada: cabeçalho 02/12/2026, interpretado como 2 de dezembro e confirmado pelo solicitante. Conferir os fluxos que exigem hardware, requisitos de evidência e critérios de aceitação em celular antes da homologação. |
 | MASTER técnico no GitHub | Revisar este PR e encaminhar cada decisão ao repositório responsável, mantendo a issue #2 como trilha de evidências. Merge exige revisão separada. |
 | GPT_SOURCE derivado | PENDING_SYNC. Em tarefa separada, o mantenedor com acesso deve identificar e versionar a baseline oficial, aplicar as decisões aprovadas ao MASTER correspondente e regenerar o pacote derivado. Registrar IDs das fontes, versões, data e link de retorno na issue #2. |
 
