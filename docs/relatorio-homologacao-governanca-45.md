@@ -62,13 +62,92 @@ outras identidades e aprovações humanas permanecem pendentes.
 - Testes unitários executados também por um workflow sem segredos e somente com
   leitura de conteúdo.
 
-## Configuração administrativa pendente
+## Technical Decision Gate 01 — políticas administrativas do Actions
 
-Core e PWA precisam de uma política Actions ativa, limitada ao caminho
-`.github/workflows/governanca-promocoes.yml`, com a única regra de evento
-permitindo `pull_request_target`. A configuração deve reproduzir o escopo das
-políticas já ativas no VEREDAS (`24220`) e no Edge (`30285`). Ela não integra os
-commits dos PRs, não altera Rulesets e requer autorização administrativa separada.
+Data: 13 de dezembro de 2026
+
+Classificação: **PASS**.
+
+A autenticação `wellingtoncs` foi confirmada pelo GitHub CLI com permissão
+`ADMIN` nos quatro repositórios. A API oficial de Actions Policies, versão
+`2026-03-10`, foi usada para leitura, criação e validação. Nenhum endpoint não
+documentado foi utilizado.
+
+### Estado anterior
+
+| Repositório | Política Actions aplicável | Enforcement | Workflow | Evento permitido |
+| --- | --- | --- | --- | --- |
+| VEREDAS | `24220` | `active` | `.github/workflows/governanca-promocoes.yml` | `pull_request_target` |
+| Core | ausente | padrão público bloqueando `pull_request_target` | — | — |
+| PWA | ausente | padrão público bloqueando `pull_request_target` | — | — |
+| Edge | `30285` | `active` | `.github/workflows/governanca-promocoes.yml` | `pull_request_target` |
+
+As políticas `24220` e `30285` eram materialmente equivalentes: fonte de
+repositório, enforcement ativo, um único caminho incluído, nenhum caminho
+excluído e uma única regra `restrict_action_events` contendo somente
+`pull_request_target`. Não havia divergência impeditiva entre as referências.
+
+Os workflows na `main` usam `permissions: {}` no nível global, não fazem checkout
+do código do PR e concedem somente leituras específicas nos jobs que precisam
+consultar metadados. Os blobs auditados foram VEREDAS `313b3e4`, Core `5f6a05d`,
+PWA `5b8dc7f` e Edge `25b5ae7`.
+
+### Alterações realizadas
+
+Foram criadas somente estas políticas de repositório:
+
+| Repositório | ID | Nome | Enforcement | Workflow incluído | Regra |
+| --- | --- | --- | --- | --- | --- |
+| Core | `31079` | `VEREDAS - Governanca de promocoes` | `active` | `.github/workflows/governanca-promocoes.yml` | somente `pull_request_target` |
+| PWA | `31080` | `VEREDAS - Governanca de promocoes` | `active` | `.github/workflows/governanca-promocoes.yml` | somente `pull_request_target` |
+
+A primeira resposta da API revelou transliteração do nome pelo terminal Windows.
+Os dois rótulos foram normalizados para ASCII pelo endpoint oficial de update;
+os IDs, o escopo, a regra e o enforcement permaneceram os mesmos. A operação foi
+idempotente: antes de cada criação, `total_count` precisava ser zero; uma política
+existente interromperia a criação.
+
+### Estado posterior e controle de não impacto
+
+Os quatro repositórios possuem agora exatamente uma política aplicável à
+governança, todas equivalentes nos campos funcionais: `source_type=Repository`,
+`enforcement=active`, caminho único e evento único `pull_request_target`.
+
+As seguintes configurações permaneceram iguais antes e depois nos quatro
+repositórios:
+
+| Configuração | Valor preservado |
+| --- | --- |
+| Actions habilitado | `true` |
+| Ações permitidas | `all` |
+| Pin obrigatório por SHA | `false` |
+| Permissão padrão do token | `write` |
+| Actions pode aprovar PR | `true` |
+| Aprovação de contribuição externa | `first_time_contributors` |
+
+Essa igualdade é evidência de não alteração, não recomendação para ampliar ou
+manter configurações fora do escopo deste gate. Rulesets, bypasses, branches,
+workflows, PRs, aprovações, merges e deploys não foram alterados.
+
+Comandos administrativos executados, sem credenciais:
+
+```powershell
+gh auth status
+gh repo view sertaodigitalorg/REPOSITORIO --json viewerPermission
+gh api -H "X-GitHub-Api-Version: 2026-03-10" \
+  repos/sertaodigitalorg/REPOSITORIO/actions/policies
+gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" \
+  repos/sertaodigitalorg/REPOSITORIO/actions/policies --input -
+gh api -X PUT -H "X-GitHub-Api-Version: 2026-03-10" \
+  repos/sertaodigitalorg/REPOSITORIO/actions/policies/POLICY_ID --input -
+gh api -H "X-GitHub-Api-Version: 2026-03-10" \
+  repos/sertaodigitalorg/REPOSITORIO/actions/permissions
+```
+
+Os workflows elegíveis para revalidação posterior são `Governança de promoções`
+no Core PR #24 e no PWA PR #12. Seus últimos runs anteriores à regularização
+(`49064821189` e `49064821767`) terminaram em `startup_failure`. Nenhum rerun,
+edição de PR ou T04 foi iniciado neste gate.
 
 Não substitua o evento por `pull_request`: nesse evento, o workflow do merge ref
 pode ser alterado pelo próprio PR e não é uma origem adequada para produzir um
