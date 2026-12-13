@@ -176,7 +176,7 @@ for file in "${managed[@]}"; do
     printf '%s\n' "$file" >> "$backup/absent"
   fi
 done
-chmod 600 "$backup"/*
+# O diretório 0700 protege as cópias. Mantenha os modos originais para cp -p no rollback.
 sync -f "$backup"
 
 stage=$target/.gateway-transition-stage-$$

@@ -68,7 +68,7 @@ cat > "$install_dir/publicar-homologacao.sh" <<'OLD'
 #!/usr/bin/env bash
 echo 'publicador anterior sintetico'
 OLD
-chmod 700 "$install_dir/publicar-homologacao.sh"
+chmod 755 "$install_dir/publicar-homologacao.sh"
 printf '%s\n' \
   "POSTGRES_IMAGE=$postgres_ref" \
   'POSTGRES_PASSWORD=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' \
@@ -101,6 +101,7 @@ db=$(base_compose ps -q db)
 [[ $(docker exec "$db" psql -X -w -U veredas -d veredas -tAc "SELECT count(*) FROM core_user WHERE username = 'rollback-gateway'") == 1 ]]
 [[ $(docker exec "$core" cat /app/var/private/driver-checklists/rollback.txt) == preservado ]]
 grep -q 'publicador anterior sintetico' "$install_dir/publicar-homologacao.sh"
+[[ $(stat -c '%a' "$install_dir/publicar-homologacao.sh") == 755 ]]
 if grep -q '^GATEWAY_IMAGE=' "$install_dir/homologacao.env"; then
   echo 'Rollback manteve GATEWAY_IMAGE no ambiente anterior.' >&2
   exit 1

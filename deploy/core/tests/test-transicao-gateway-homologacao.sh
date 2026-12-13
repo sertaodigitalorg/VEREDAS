@@ -56,7 +56,7 @@ exec 9>.publicacao.lock
 flock -w 300 9
 echo 'publicador anterior sintetico'
 OLD
-chmod 700 "$install_dir/publicar-homologacao.sh"
+chmod 755 "$install_dir/publicar-homologacao.sh"
 printf '%s\n' \
   "POSTGRES_IMAGE=$postgres_ref" \
   'POSTGRES_PASSWORD=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' \
@@ -79,6 +79,27 @@ docker exec "$db" psql -X -w -U veredas -d veredas -v ON_ERROR_STOP=1 \
   -c "INSERT INTO core_user (is_active, created_at, updated_at, full_name, username, email, password, roles) VALUES (true, now(), now(), 'Transicao Teste', 'transicao-gateway', 'transicao@example.invalid', 'sintetico', '[]');" > /dev/null
 docker exec "$core" sh -c 'printf preservado > /app/var/private/driver-checklists/transicao.txt'
 
+assert_files_restored() {
+  [[ $(sha256sum "$install_dir/compose.yaml" | cut -d' ' -f1) == "$old_compose_sha" ]]
+  [[ $(sha256sum "$install_dir/publicar-homologacao.sh" | cut -d' ' -f1) == "$old_publisher_sha" ]]
+  [[ $(sha256sum "$install_dir/homologacao.env" | cut -d' ' -f1) == "$old_env_sha" ]]
+  [[ $(stat -c '%a' "$install_dir/compose.yaml") == 600 ]]
+  [[ $(stat -c '%a' "$install_dir/publicar-homologacao.sh") == 755 ]]
+  [[ $(stat -c '%a' "$install_dir/homologacao.env") == 600 ]]
+  local file
+  for file in compose.gateway.yaml gateway-homologacao.conf operacoes-homologacao.sh \
+    orquestrar-homologacao.sh backup-frio.sh verificar-migracoes.sh adotar-baseline-homologacao.sh \
+    instalar-gateway-homologacao.sh homologacao-operacoes.conf migracoes-reversiveis.txt \
+    homologacao.env.gateway-new gateway-state; do
+    [[ ! -e $install_dir/$file && ! -L $install_dir/$file ]]
+  done
+  if compgen -G "$install_dir/.gateway-transition-stage-*" > /dev/null; then
+    echo 'Staging temporário permaneceu após rollback.' >&2
+    return 1
+  fi
+  [[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health") == 200 ]]
+}
+
 # Um publicador antigo que já abriu o script, mesmo sem ter chegado ao flock,
 # deve fazer a transição recusar e restaurar os arquivos sem tocar na topologia.
 old_release=$directory/old-release
@@ -90,24 +111,10 @@ bash "$root/deploy/core/instalar-gateway-homologacao.sh" \
   "$install_dir" "$gateway_id" "$project" ATIVAR-GATEWAY > "$directory/refused.out" 2>&1 || status=$?
 [[ $status != 0 ]] || { echo 'Transição deveria recusar publicador antigo já iniciado.' >&2; exit 1; }
 grep -q 'Publicador já iniciado' "$directory/refused.out"
-[[ ! -e $install_dir/gateway-state ]]
-grep -q 'publicador anterior sintetico' "$install_dir/publicar-homologacao.sh"
-[[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health") == 200 ]]
+assert_files_restored
 : > "$old_release"
 wait "$old_process"
 grep -q 'publicador anterior sintetico' "$directory/old-publisher.out"
-
-assert_files_restored() {
-  [[ $(sha256sum "$install_dir/compose.yaml" | cut -d' ' -f1) == "$old_compose_sha" ]]
-  [[ $(sha256sum "$install_dir/publicar-homologacao.sh" | cut -d' ' -f1) == "$old_publisher_sha" ]]
-  [[ $(sha256sum "$install_dir/homologacao.env" | cut -d' ' -f1) == "$old_env_sha" ]]
-  [[ ! -e $install_dir/compose.gateway.yaml && ! -e $install_dir/gateway-state ]]
-  if compgen -G "$install_dir/.gateway-transition-stage-*" > /dev/null; then
-    echo 'Staging temporário permaneceu após rollback.' >&2
-    return 1
-  fi
-  [[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health") == 200 ]]
-}
 
 inject_during_move() {
   local mode=$1 expected=$2 fake_dir="$directory/fake-mv-$1" status=0
