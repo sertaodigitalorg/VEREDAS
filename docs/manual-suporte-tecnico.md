@@ -97,6 +97,18 @@ Depois da subida, validar:
 
 Os links acima são do ambiente local. Consulte os detalhes nos READMEs do [VEREDAS-Core](../VEREDAS-Core/README.md) e da [VEREDAS-PWA](../VEREDAS-PWA/README.md).
 
+### Mural e Hub configuráveis — instalação e manutenção
+
+Estas orientações se aplicam à candidata da [issue #82](https://github.com/sertaodigitalorg/VEREDAS/issues/82); o Hub depende da integração e publicação do [PR #23 do Core](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/23).
+
+1. Antes de atualizar, identifique a versão instalada e a candidata, confirme backup recente e restauração isolada do PostgreSQL e preserve o volume existente. As revisões em `public_content_revision`, inclusive imagens institucionais do Hub, são dados municipais; não apague a tabela, o volume nem recarregue fixtures em uma base com dados.
+2. Examine o SQL de atualização Doctrine e o plano de migração e retorno revisado antes de aplicá-lo. Na primeira instalação, crie o esquema somente em banco vazio; na atualização, não use procedimento de criação de banco vazio sobre dados existentes. A troca da aplicação não restaura automaticamente o banco.
+3. Configure os quatro destinos do Hub por ambiente, sem alterar templates. No perfil remoto, siga as instruções de [configuração e retorno](../deploy/core/README.md) e o [roteiro de homologação](homologacao-icontainer.md). Confirme que o Compose efetivamente instalado encaminha as variáveis e preserve a configuração anterior.
+4. Após a publicação autorizada, confira em HTTPS o mural, o Hub e os quatro destinos, bem como login, permissões e apresentação. Com dados sintéticos e conta autorizada, valide prévia, salvamento, auditoria, restauração e persistência das personalizações. Não restaure os padrões sobre dados municipais sem autorização.
+5. Se o cartão indicar indisponibilidade, confira a configuração e o roteamento reais; não habilite endereços locais em homologação ou produção. Para retorno, use imagem e configuração anteriores e confirme compatibilidade com o banco; restauração de backup exige procedimento e autorização próprios e pode descartar alterações posteriores.
+
+Os fluxos de uso por Gestor e Time Técnico Operacional estão no [manual funcional oficial](https://docs.google.com/document/d/1Qz5FKruMFAfu6XgFbEFeb5F335fozN1o8owqgW0hWEY/edit). A homologação e o aceite permanecem pendentes.
+
 ### Acompanhamento de GPS e alertas
 
 1. No cadastro do Core, vincule o supervisor e o veículo ao mesmo **operador de transporte**. O operador é a organização responsável pela frota, como a Secretaria Municipal de Saúde. A rede móvel do celular pode fornecer a conexão de dados.
