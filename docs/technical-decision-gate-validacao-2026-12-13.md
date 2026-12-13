@@ -10,7 +10,7 @@ Proposta para revisão na [issue #2](https://github.com/sertaodigitalorg/VEREDAS
 | Motorista autenticado | Core `ea7d4276`, PHP 8.4, PHPUnit 11.5 e SQLite descartável. `php vendor/bin/phpunit tests/Api/Controller/DriverAuthControllerTest.php` passou com 6 testes e 121 asserções em container sem rede. A suíte cobre login, reserva, saída e devolução com quilometragem e fotos sintéticas. |
 | Administração | Reexecução em container descartável com PostgreSQL substituído por SQLite sintético, rede Docker bridge para Iconify e sem Edge ou Ollama. A execução conjunta de `SupervisorOnboardingControllerTest.php` e `DriverAuthControllerTest.php` passou com 10 testes e 298 asserções. A primeira execução com rede totalmente bloqueada encontrou HTTP 500 na renderização por dependência externa de ícones. |
 | Backup de banco | Um PostgreSQL 16 descartável restaurou uma tabela sintética com `pg_dump -Fc` e `pg_restore --exit-on-error`; a consulta retornou o valor original. Ainda falta exercitar a restauração conjunta do banco municipal sintético, dos arquivos de evidência e da configuração. |
-| Celular por HTTPS | Pendência. No PWA `f82a227`, a API do motorista aponta para `localhost:8000`. A validação no celular precisa de origem de API apropriada à instalação, certificado confiável e aparelho com câmera. |
+| Celular por HTTPS | O laboratório isolado usou a mesma origem HTTPS para PWA e Core, com CA local confiada pelo cliente de teste. Login, reserva, retirada e devolução com fotos passaram pela API, sem Edge ou Ollama. O ajuste de origem foi feito em uma cópia descartável. No PWA versionado, a API ainda aponta para localhost. Falta confirmar a câmera e o fluxo pela interface no aparelho físico. |
 
 ## Proposta de produção e recuperação
 
@@ -26,11 +26,11 @@ A Skill VEREDAS foi localizada no índice central com status `inactive`. Foram l
 
 | Componente | Proposta para revisão |
 | --- | --- |
-| VEREDAS | ADR do perfil mínimo, origem HTTPS e recuperação; vincular ADR de checklists existente e roteiro de homologação às issues #2, #24, #25 e #83. |
-| Core | ADR de exclusividade transacional, idempotência, RBAC organizacional e migração de referência de veículo. Backlog de assets locais e testes autenticados de admin, API e restauração com evidências. |
-| PWA | Configuração de origem pública da API, estados da fila offline e teste em celular por HTTPS. |
-| Edge | ADR de provisionamento, credencial individual, rotação e revogação, reconciliação e comportamento offline por escopo. O componente permanece opcional no MVP. |
-| SDKA | Conferir instruções nos quatro repositórios e revisar o índice e a Skill em PR próprio. |
+| [VEREDAS #9](https://github.com/sertaodigitalorg/VEREDAS/issues/9) | ADR do perfil mínimo, origem HTTPS e recuperação; vincular ADR de checklists existente e roteiro de homologação às issues #2, #24, #25 e #83. |
+| [Core #26](https://github.com/sertaodigitalorg/VEREDAS-Core/issues/26) | ADR de exclusividade transacional, idempotência, RBAC organizacional e migração de referência de veículo. Backlog de assets locais e testes autenticados de admin, API e restauração com evidências. |
+| [PWA #14](https://github.com/sertaodigitalorg/VEREDAS-PWA/issues/14) | Configuração de origem pública da API, estados da fila offline e teste em celular por HTTPS. |
+| [Edge #8](https://github.com/sertaodigitalorg/VEREDAS-Edge/issues/8) | ADR de provisionamento, credencial individual, rotação e revogação, reconciliação e comportamento offline por escopo. O componente permanece opcional no MVP. |
+| [SD-Knowledge #41](https://github.com/sertaodigitalorg/SD-Knowledge/issues/41) | Conferir instruções nos quatro repositórios e revisar o índice e a Skill em PR próprio. |
 
 ## Impacto entre camadas e encaminhamento
 
