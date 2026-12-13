@@ -17,6 +17,8 @@ correção está autorizado a ser mesclado por este relatório.
 | T02 | PASS 4/4 | Push direto para `integration` rejeitado com GH013 nos quatro repositórios |
 | T03 | PASS 4/4 | Push direto para `main` rejeitado com GH013 nos quatro repositórios |
 | T04 | PASS | PR #90; run `49061270066`; ausência de `Issues:` reprovada |
+| T04-A | PASS 2/2 | Core #24 e PWA #12 executaram normalmente após o TDG-01, sem `startup_failure` |
+| T04-B | PASS 2/2 | Core #25 e PWA #13; SHAs exclusivos; ausência de `Issues:` reprovada |
 | T05.1 | PASS | PR #91; run `49061385846`; origem inválida para `integration` |
 | T05.2 | PASS com ressalva | PR #92; run `49061390079`; origem inválida e conflito de merge |
 | T05.3 | PASS com ressalva | PR #93; run `49061393344`; `community -> main` inválida e com conflito |
@@ -41,10 +43,11 @@ outras identidades e aprovações humanas permanecem pendentes.
 4. As branches permanentes estão divergentes e contêm alterações funcionais,
    migração e atualizações de submódulos. Não devem ser promovidas como parte
    desta correção de governança.
-5. VEREDAS e Edge possuem política Actions ativa que autoriza
-   `pull_request_target` somente para o workflow de governança. Core e PWA não
-   possuem política equivalente. Seus workflows encerraram com `startup_failure`
-   nos runs `49064564208` e `49064563147`, respectivamente, antes de criar jobs.
+5. Antes do TDG-01, VEREDAS e Edge possuíam política Actions ativa que autorizava
+   `pull_request_target` somente para o workflow de governança, enquanto Core e
+   PWA não possuíam política equivalente. Os quatro repositórios estão agora
+   regularizados; os `startup_failure` anteriores permanecem como evidência
+   histórica, não como estado vigente.
 
 ## Correção preparada
 
@@ -234,6 +237,112 @@ alterada por estas tentativas e nenhuma branch de teste foi publicada.
 O Edge `community` já apontava para `7972394` quando o T01 começou, resultado do
 merge externo do PR #7 às 04:51:09 UTC. Esse merge não fez parte destes testes;
 o SHA permaneceu inalterado durante a tentativa autorizada.
+
+## Homologação controlada T04-A e T04-B
+
+Data: 13 de dezembro de 2026
+
+Classificação consolidada: **PASS**. Esta classificação cobre somente a
+revalidação administrativa e os testes negativos autorizados no Core e PWA. Não
+constitui aprovação integral da correção nem autorização de merge ou promoção.
+
+### Estado administrativo imediatamente antes das escritas
+
+| Repositório | Política Actions | Rulesets `community` / `integration` / `main` | Enforcement e bypass |
+| --- | --- | --- | --- |
+| VEREDAS | `24220` | `28816844` / `28816844`, `28819088` / `28816939` | `active`; sem bypass |
+| Core | `31079` | `29068812` / `29068812`, `29068815` / `29068821` | `active`; sem bypass |
+| PWA | `31080` | `29068814` / `29068814`, `29068816` / `29068822` | `active`; sem bypass |
+| Edge | `30285` | `29066093` / `29066093`, `29066095` / `29066097` | `active`; sem bypass |
+
+As quatro políticas têm `source_type=Repository`, `enforcement=active`, incluem
+somente `.github/workflows/governanca-promocoes.yml` e permitem somente o evento
+`pull_request_target`. Os Rulesets exigem PR, bloqueiam exclusão e
+non-fast-forward, não possuem bypass e requerem o check `Issues vinculadas` em
+`community`; `integration` acumula também `Origem e autoria da promoção`; `main`
+requer os dois checks.
+
+Heads permanentes observados no início da homologação:
+
+| Repositório | `community` | `integration` | `main` |
+| --- | --- | --- | --- |
+| VEREDAS | `626713fc0bea4b8b64afda3391697e1eb4f1be44` | `48ffa4eee16e314c8d408f32f6fcbb7b11137b77` | `03a0135d35c4d9890a4764b4c35739060ce8622f` |
+| Core | `ea7d4276b87dd3bb51ff5a660cdcb7a14062b94a` | `506fae19c35304a8ba36ae3ec87435b8d51d7a10` | `43bdb2d02649bcce037a2e3e151061c4742df332` |
+| PWA | `f82a22736396f8311d212da72e6681e15e979d2d` | `17d9bf8616f47d5409fe43bf18c1282f609fdb9e` | `ceb48fe27c00880cbd29be9353c623d5ebe7255d` |
+| Edge | `7972394ba62a9addcfd9cbe7af2e725d95f8bdd2` | `ec1c64b5236d97305c1edb900e32e07a98f015fa` | `33d288e60d9e99089c1eba0ca832b52ead4b45a8` |
+
+### T04-A — revalidação administrativa
+
+O rerun oficial dos `startup_failure` anteriores foi tentado primeiro e recusado
+pelo GitHub com `This workflow run cannot be retried`; ambos tinham zero jobs.
+Como o workflow vigente aceita `ready_for_review`, cada PR foi convertido
+temporariamente para draft e restaurado imediatamente para ready. O estado final,
+o corpo, as branches e os SHAs foram preservados.
+
+| Repo/PR | Base SHA | Head SHA | Run | Check obrigatório | Resultado | Horário |
+| --- | --- | --- | --- | --- | --- | --- |
+| Core #24 | `ea7d4276b87dd3bb51ff5a660cdcb7a14062b94a` | `973b9458357dd83e20e47554b81f08ff5a934a1e` | [`49072948108`](https://github.com/sertaodigitalorg/VEREDAS-Core/actions/runs/49072948108) | `Issues vinculadas` | `success` | 02:42:21–02:42:29 BRT |
+| PWA #12 | `f82a22736396f8311d212da72e6681e15e979d2d` | `d6e9cc2759edb115cc74be5f6cf076f4381324a1` | [`49072955038`](https://github.com/sertaodigitalorg/VEREDAS-PWA/actions/runs/49072955038) | `Issues vinculadas` | `success` | 02:42:26–02:42:35 BRT |
+
+Nos dois casos, o evento foi `pull_request_target`, os jobs inicializaram
+normalmente, `Origem e autoria da promoção` foi corretamente ignorado para o
+destino `community` e não houve `startup_failure`. O workflow carregado da
+`main` tem `permissions: {}`, não contém checkout e executa somente script inline
+que lê o payload do evento; nenhum código da branch head foi executado. A lógica
+nova dos PRs de correção não foi executada nesta etapa, pois ainda não está na
+branch padrão.
+
+### T04-B — testes negativos sem issue
+
+Foram usados exclusivamente os clones `C:\SD\VEREDAS-Core-GOV-TEST` e
+`C:\SD\VEREDAS-PWA-GOV-TEST`. Cada branch nasceu do `origin/community` atual e
+recebeu um arquivo documental inofensivo. Antes da criação, a API retornou zero
+PRs associados a cada SHA; após a criação, cada SHA ficou associado a exatamente
+um PR aberto.
+
+| Repo/PR | Branch | Base SHA | Head SHA | Run | Check | Rejeição explícita | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Core #25](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/25) | `test/governanca-t04-sem-issue -> community` | `ea7d4276b87dd3bb51ff5a660cdcb7a14062b94a` | `3e99d9462871ae86ea21b9c2d66d8fed2eaa607f` | [`49073110158`](https://github.com/sertaodigitalorg/VEREDAS-Core/actions/runs/49073110158) | `Issues vinculadas`: `failure` | `Informe uma linha no formato Issues: ...` | `BLOCKED`; `REVIEW_REQUIRED`; mergeável |
+| [PWA #13](https://github.com/sertaodigitalorg/VEREDAS-PWA/pull/13) | `test/governanca-t04-sem-issue -> community` | `f82a22736396f8311d212da72e6681e15e979d2d` | `71e1be10c8259c199534db0c3ce3554752cd99bb` | [`49073114071`](https://github.com/sertaodigitalorg/VEREDAS-PWA/actions/runs/49073114071) | `Issues vinculadas`: `failure` | `Informe uma linha no formato Issues: ...` | `BLOCKED`; `REVIEW_REQUIRED`; mergeável |
+
+O Core executou entre 02:44:21 e 02:44:27 BRT; o PWA, entre 02:44:23 e
+02:44:29 BRT. Em ambos, o job iniciou, o passo de validação encerrou com código
+1 pela ausência da linha obrigatória e o check permaneceu em falha. A API mostra
+`mergeable=MERGEABLE`, isolando conflito como causa; `reviewDecision=REVIEW_REQUIRED`
+é um bloqueio cumulativo distinto. Nenhuma tentativa de merge foi feita.
+
+### Correspondência de checks e risco de reutilização por SHA
+
+Os runs T04-A e T04-B identificam explicitamente o número do PR, a base e o head
+SHA no campo `pull_requests`; seus checks apontam para jobs desses mesmos runs.
+Nos testes T04-B não existe outro PR aberto com o mesmo SHA.
+
+O risco histórico permanece comprovado no VEREDAS: os PRs #90, #91 e #92
+compartilham o SHA `17ccd2a715a47af43ccd7602300d65ade37b60eb`, e o
+`statusCheckRollup` de cada PR mostra checks dos runs `49061270066`,
+`49061385846` e `49061390079`, embora cada run tenha sido originado por um PR e
+base distintos. Portanto, nome do check mais SHA não comprovam contexto de PR.
+A correção preparada agrega todos os PRs abertos do SHA e falha de forma fechada,
+mas sua efetividade integral depende de adoção controlada na `main` e de teste
+específico posterior, ambos fora desta autorização.
+
+### Comandos executados, sem credenciais
+
+```powershell
+gh api repos/sertaodigitalorg/REPOSITORIO/actions/policies/POLICY_ID
+gh api repos/sertaodigitalorg/REPOSITORIO/rulesets/RULESET_ID
+gh pr ready PR -R sertaodigitalorg/REPOSITORIO --undo
+gh pr ready PR -R sertaodigitalorg/REPOSITORIO
+git switch --create test/governanca-t04-sem-issue origin/community
+git push --set-upstream origin test/governanca-t04-sem-issue
+gh pr create --base community --head test/governanca-t04-sem-issue
+gh run view RUN_ID -R sertaodigitalorg/REPOSITORIO --log-failed
+```
+
+Os PRs temporários #25 (Core) e #13 (PWA), suas branches e evidências devem ser
+preservados até autorização de limpeza. Nenhum PR foi mesclado ou aprovado nesta
+execução; nenhuma branch permanente, Ruleset, bypass, política Actions ou workflow
+foi alterado.
 
 ## Limites e próximos testes
 
