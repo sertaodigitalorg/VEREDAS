@@ -41,6 +41,11 @@ O evento `pull_request_target` nunca executa o código da contribuição. O chec
 é fixado explicitamente em `github.event.pull_request.base.sha`, proveniente da
 branch protegida, e usa credenciais não persistentes.
 
+Como o repositório é público, uma política de execução do GitHub Actions deve
+autorizar `pull_request_target` exclusivamente para
+`.github/workflows/governanca-promocoes.yml`. Não amplie a autorização para
+outros workflows nem permita checkout ou execução do head do PR.
+
 ## Homologação no iContainer
 
 O [roteiro de homologação](homologacao-icontainer.md) descreve a instalação no iContainer e a ativação das publicações automáticas.

@@ -37,6 +37,10 @@ outras identidades e aprovações humanas permanecem pendentes.
 4. As branches permanentes estão divergentes e contêm alterações funcionais,
    migração e atualizações de submódulos. Não devem ser promovidas como parte
    desta correção de governança.
+5. VEREDAS e Edge possuem política Actions ativa que autoriza
+   `pull_request_target` somente para o workflow de governança. Core e PWA não
+   possuem política equivalente. Seus workflows encerraram com `startup_failure`
+   nos runs `49064564208` e `49064563147`, respectivamente, antes de criar jobs.
 
 ## Correção preparada
 
@@ -54,12 +58,25 @@ outras identidades e aprovações humanas permanecem pendentes.
 - Testes unitários executados também por um workflow sem segredos e somente com
   leitura de conteúdo.
 
+## Configuração administrativa pendente
+
+Core e PWA precisam de uma política Actions ativa, limitada ao caminho
+`.github/workflows/governanca-promocoes.yml`, com a única regra de evento
+permitindo `pull_request_target`. A configuração deve reproduzir o escopo das
+políticas já ativas no VEREDAS (`24220`) e no Edge (`30285`). Ela não integra os
+commits dos PRs, não altera Rulesets e requer autorização administrativa separada.
+
+Não substitua o evento por `pull_request`: nesse evento, o workflow do merge ref
+pode ser alterado pelo próprio PR e não é uma origem adequada para produzir um
+check obrigatório de governança.
+
 ## Limites e próximos testes
 
 A correção impede que uma execução válida para o mesmo SHA aprove o contexto
 enquanto houver outro PR aberto inválido. A homologação funcional após merge em
 `community` ainda deve repetir o cenário de SHA compartilhado, porque o workflow
-ativo de uma PR é carregado da branch base.
+de `pull_request_target` é carregado da branch padrão. A nova política só se torna
+efetiva depois de uma adoção controlada na `main`, que não integra esta atividade.
 
 T06 e os cenários de aprovação dos Guardiões dependem de colaboradores distintos.
 T07.6 poderá usar uma alteração documental temporária em branch isolada, sem
