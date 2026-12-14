@@ -72,7 +72,9 @@ Se o esquema já existe e o SQL histórico já foi aplicado, não use `doctrine:
 ./adotar-baseline-homologacao.sh REVISAO_COMPLETA IMAGE_ID_SHA256 ADOTAR-BASELINE
 ```
 
-Esse comando é manual, exige a imagem contendo somente o baseline inicial e mantém o gateway fechado até backup, restauração isolada, simulação, adoção, validação e testes finais.
+Esse comando é manual e exige uma imagem contendo somente `Version20261211115830`, com o SHA-256 do arquivo versionado. Construa a candidata a partir do checkout do Core com o arquivo em LF. O gateway fica fechado até backup, restauração isolada, simulação, adoção, validação e testes finais.
+
+Se a adoção falhar depois da criação da tabela de metadados, mesmo antes do registro da versão, o controlador testa a recuperação física em volumes novos a partir do backup anterior à adoção. A próxima tentativa exige a versão anterior saudável e um banco sem a tabela de metadados.
 
 No repositório oficial, crie o ambiente `homologacao` no GitHub Actions e restrinja deploys à `integration`. Configure as variáveis do ambiente `ICP_SSH_HOST`, `ICP_SSH_USER` e `ICP_SSH_PORT` (opcional, padrão `22`) e os segredos `ICP_SSH_KEY` e `ICP_SSH_KNOWN_HOSTS`. Para uma porta SSH fora do padrão, use `[hostname]:porta` na entrada verificada de `known_hosts`.
 

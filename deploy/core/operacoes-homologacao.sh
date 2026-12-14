@@ -215,8 +215,8 @@ physical_recovery() {
     compose_active "$candidate" stop core-web db > /dev/null 2>&1 || true
     local suffix recovery_db recovery_files db_container
     suffix=$(date -u +%Y%m%d%H%M%S)-$$
-    recovery_db=veredas-homologacao-db-recovery-${release:0:12}-$suffix
-    recovery_files=veredas-homologacao-checklists-recovery-${release:0:12}-$suffix
+    recovery_db=$project-db-recovery-${release:0:12}-$suffix
+    recovery_files=$project-checklists-recovery-${release:0:12}-$suffix
     printf '%s %s\n' "$recovery_db" "$recovery_files" >> "$journal/recovery-attempts"
     chmod 600 "$journal/recovery-attempts"
     sync -f "$journal/recovery-attempts"
@@ -290,11 +290,11 @@ recover_migration_failure() {
     compose_active "$candidate" stop core-web > /dev/null 2>&1 || true
     compose_active "$candidate" up -d --wait --wait-timeout 120 db
     if [[ $mode == adocao-baseline ]]; then
-        local metadata executed
+        local metadata
         metadata=$(psql_active -tAc "SELECT to_regclass('public.doctrine_migration_versions') IS NOT NULL")
         if [[ $metadata == f ]]; then recover_without; return; fi
-        executed=$(psql_active -tAc 'SELECT version FROM public.doctrine_migration_versions ORDER BY version')
-        if [[ -z $executed ]]; then recover_without; return; fi
+        [[ $metadata == t ]] || fail 'Estado dos metadados Doctrine não confirmado.'
+        # A tabela vazia também é uma mudança de esquema e impede nova adoção.
         physical_recovery; return
     fi
     if bash "$base/verificar-migracoes.sh" check "$candidate" "$(active_container db "$candidate")" "$journal/ledger.before" > "$journal/plan.rollback-check" 2>/dev/null; then
@@ -339,8 +339,11 @@ preparar)
     migrations=$(docker run --pull never --rm --network none --entrypoint sh "$candidate" -c 'for f in /app/migrations/Version*.php; do [ -e "$f" ] && basename "$f" .php; done')
     [[ -n $migrations ]] || fail 'Candidata sem migrações Doctrine.'
     if [[ $mode == adocao-baseline ]]; then
-        [[ $(wc -l <<< "$migrations") == 1 ]] || fail 'Adoção exige candidata somente com o baseline.'
-        baseline_version=$migrations
+        baseline_version=Version20261211115830
+        [[ $migrations == "$baseline_version" ]] || fail 'Adoção exige somente a versão revisada do baseline.'
+        baseline_hash=$(docker run --pull never --rm --network none --entrypoint sha256sum "$candidate" "/app/migrations/$baseline_version.php")
+        [[ ${baseline_hash%% *} == 747287dd882d7297a0a86294c3ee9cfbbb6f18f20590d7ec4779b1a4c508412d ]] ||
+            fail 'SHA-256 do baseline difere do arquivo versionado e revisado.'
         [[ ! -e $ledger ]] || fail 'Registro de migrações já existe; adoção não aplicável.'
     else
         [[ -f $ledger && ! -L $ledger && $(stat -c '%u:%a' -- "$ledger") == "$(id -u):600" ]] || fail 'Registro de migrações ausente ou desprotegido; adoção explícita necessária.'
