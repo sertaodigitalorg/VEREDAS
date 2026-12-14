@@ -17,3 +17,7 @@ Workspace: preserve submódulos; leia .github/copilot-instructions.md e Skills v
 - Inspecione código e testes atuais; trabalhe em branch e abra PR. Não faça merge, deploy ou migração destrutiva sem autorização. Use Makefile e comandos documentados; relate testes realmente executados e lacunas.
 - Não exponha credenciais, fotos, GPS ou dados pessoais reais; use fixtures sintéticas. Identificadores físicos não são autenticação.
 - Execute Cross-Layer Impact Check; sincronize fontes autorizadas ou registre Prompt Handoff/PENDING_SYNC. Preserve contratos e documente mudanças.
+
+## Definition of Done e gate local (#83)
+
+Antes de considerar uma entrega pronta para homologação, aplique a [política versionada](docs/definition-of-done-gate-local.md): testes unitários e funcionais locais de software, cenários positivos/negativos, evidências no SHA exato, documentação por impacto e justificativas explícitas de N/A. Falha, skip ou não execução não é PASS. Para documentação pura, valide referências e justifique testes de software não aplicáveis. Confira revisão/CI e encaminhe à issue de publicação somente após o gate; não antecipe smoke HTTPS nem autorize merge/deploy. Registre PENDING_SYNC para Acervo, GPT_SOURCE e Source Pack enquanto a sincronização não estiver confirmada.
