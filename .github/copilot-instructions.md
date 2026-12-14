@@ -48,3 +48,7 @@ Veja o registro por etapa em [Governança de publicação](../docs/governanca-pu
 ## SDKA bootstrap
 
 Read and apply [AGENTS.md](../AGENTS.md) before work; preserve the local operational rules above. Resolve product Skill activation through the SDKA index.
+
+## Definition of Done e gate local (#83)
+
+Toda entrega em desenvolvimento deve observar [DoD e gate local](../docs/definition-of-done-gate-local.md): branch `tipo/issue-numero-descricao` partindo de `community`, PR com número e título da issue central e `Refs sertaodigitalorg/VEREDAS#83` quando pertinente, testes unitários/funcionais locais para software, cobertura adicional conforme impacto, evidências do SHA exato, documentação e justificativas de `N/A`. Testes falhos, pulados ou não executados bloqueiam aprovação; não exigir smoke HTTPS antes do deploy autorizado. Preservar checks, revisões, #45 e master de cada fonte.
