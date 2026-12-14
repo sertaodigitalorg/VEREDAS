@@ -2,11 +2,10 @@
 
 ## Issue central e rastreabilidade
 <!-- Título: #<numero> - [Componente] <título real da issue central>. Informar branch sugerida em issue: <tipo>/issue-<numero>-<descricao>. -->
-Issues:
-<!-- Para community: Issues: sertaodigitalorg/VEREDAS#83 (ajustar ao trabalho real). -->
-<!-- Referência descritiva, sem fechamento prematuro: Refs sertaodigitalorg/VEREDAS#83 -->
+Issues: #<!--numero-->
+<!-- Referência descritiva, sem fechamento prematuro: Refs #<numero> -->
 
-<!-- Para integration/main: Publicação: sertaodigitalorg/VEREDAS#<numero>; mesma issue na promoção posterior, conforme #45. -->
+<!-- Para integration/main, substitua a linha acima por Publicação: #<numero>; use a mesma issue na promoção posterior, conforme #45. -->
 
 ## Gate local e Definition of Done (#83)
 <!-- Política: docs/definition-of-done-gate-local.md; assinale PASS somente com execução e evidência da candidata exata. N/A exige justificativa por item. -->

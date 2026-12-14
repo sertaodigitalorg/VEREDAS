@@ -5,7 +5,7 @@
 ## 1. Preparar e rastrear o trabalho
 1. Pesquisar duplicidades e abrir/reutilizar **issue central** com contexto, comportamento atual/esperado, escopo, dependências e critérios verificáveis. Sanitizar anexos e evidências.
 2. Registrar na issue uma branch proposta no formato `<tipo>/issue-<numero>-<descricao>`: `feature`, `fix`, `refactor`, `docs`, `test`, `chore`; minúsculas, sem acentos, hífens. Completar o número após a criação da issue, se necessário.
-3. Desenvolver em branch de trabalho baseada em `community`; PR direcionado a `community`, com número e **título da issue central** no título (`#83 - [Workspace] Governança de entregas — institucionalizar Definition of Done e gate local de homologação` é um exemplo), linha `Issues: sertaodigitalorg/VEREDAS#83` e `Refs sertaodigitalorg/VEREDAS#83` no corpo. Para múltiplas issues, identificar a principal e referenciar as demais. Não usar `Closes/Fixes` antes do aceite devido.
+3. Desenvolver em branch de trabalho baseada em `community`; PR direcionado a `community`, com número e **título da issue central** no título (`#83 - [Workspace] Governança de entregas — institucionalizar Definition of Done e gate local de homologação` é um exemplo), linha `Issues: #83` e `Refs #83` no Workspace. Componentes separados usam o formato de referência aceito pelo check do respectivo repositório. Para múltiplas issues, identificar a principal e referenciar as demais. Não usar `Closes/Fixes` antes do aceite devido.
 
 ## 2. Gate local — conclusão antes de solicitar homologação
 Preencher o checklist no PR com **comandos**, ambiente (incluindo versões/dependências relevantes), resultado, SHA exato e **links para evidências sanitizadas**. Para alterações de software, executar **testes unitários e funcionais locais**; incluir regressão, integração, segurança, migrações/schema, build, acessibilidade, conectividade e hardware/dispositivos **conforme o impacto**. Cobrir cenários positivos e negativos e limites offline/sem rede quando aplicáveis.
@@ -19,7 +19,7 @@ Preencher o checklist no PR com **comandos**, ambiente (incluindo versões/depen
 Revisar, atualizar ou justificar `N/A` **por classe**: documentação técnica; documentação funcional; manuais do usuário; instalação; operação; manutenção; ADRs/decisões; notas de versão; bases de conhecimento e instruções de agentes. Registrar caminhos, links, versões, owner e pendências. Aplicar Cross-Layer Impact Check entre Workspace, Core, PWA, Edge e interfaces. Drive/Acervo Institucional é MASTER funcional, GitHub é MASTER técnico, GPT_SOURCE/Source Pack são derivados segundo SDKA; **não inventar sincronização** quando faltar acesso. Registrar `PENDING_SYNC` com origem, destino e responsável, sem alegar conclusão.
 
 ## 4. Encaminhamento da candidata à publicação
-Somente após critérios e gate local aprovados, criar ou **reutilizar** uma issue independente iniciada em `Publicação:`, conforme [#45](https://github.com/sertaodigitalorg/VEREDAS/issues/45). Incluir issues de trabalho, PRs, SHAs/gitlinks, versão, matriz de testes e evidências, revisões/checks, composição, plano de implantação, migração, backup/rollback e validação pós-deploy conforme impacto. **Reutilizar a mesma issue** na promoção `community → integration → main`; cada PR de promoção contém `Publicação: sertaodigitalorg/VEREDAS#<numero>` e título que identifica a issue. Gate local antes da publicação; smoke/aceite HTTPS **depois** do deploy autorizado.
+Somente após critérios e gate local aprovados, criar ou **reutilizar** uma issue independente iniciada em `Publicação:`, conforme [#45](https://github.com/sertaodigitalorg/VEREDAS/issues/45). Incluir issues de trabalho, PRs, SHAs/gitlinks, versão, matriz de testes e evidências, revisões/checks, composição, plano de implantação, migração, backup/rollback e validação pós-deploy conforme impacto. **Reutilizar a mesma issue** na promoção `community → integration → main`; cada PR de promoção contém uma única linha `Publicação: #<numero>` aceita pelo check e título que identifica a issue. Gate local antes da publicação; smoke/aceite HTTPS **depois** do deploy autorizado.
 
 Nenhum checklist autoriza automaticamente merge, deploy, alteração de SDKA, migração ou acesso a dados reais. Preservar permissões, revisões, checks, proteção das branches e publicação municipal independente.
 
@@ -46,3 +46,7 @@ Nenhum checklist autoriza automaticamente merge, deploy, alteração de SDKA, mi
 
 ## 7. Adoção e manutenção
 Aplicar na revisão das issues abertas em desenvolvimento, sem fechar ou reabrir automaticamente. Comunicar a política aos colaboradores e agentes por AGENTS.md, instruções e templates; registrar evidências e links em #83. Antes de alterar checks/automação, inspecionar compatibilidade com governança existente, validar casos positivos/negativos e obter autorização apropriada. Não criar novo check concorrente nem alterar a SDKA unilateralmente.
+
+O registro técnico desta política é `docs/definition-of-done-gate-local.md` na branch oficial
+`community`. Referências externas devem apontar para a issue #83 enquanto a publicação não estiver
+consolidada, evitando URL ligada a branch de trabalho.
