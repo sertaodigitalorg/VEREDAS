@@ -16,7 +16,7 @@ Padronizar a execucao dos testes funcionais do workspace em formato de planilha 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
 | GER-01 | Workspace | Clonar o workspace com submodulos ou executar `git submodule update --init --recursive`. | Workspace completo disponivel com `VEREDAS-Core` e `VEREDAS-Edge`. |  | Pendente |
-| GER-02 | Subida | Executar `make up-all` na raiz `/mnt/c/VEREDAS`. | Core e Edge sobem sem erro fatal. |  | Pendente |
+| GER-02 | Subida | Executar `make up-all` na raiz do checkout. | Core, Edge e PWA sobem sem erro fatal. |  | Pendente |
 | GER-03 | Health | Validar `http://localhost:8000/health` e `http://localhost:9080/health`. | Ambos os endpoints respondem corretamente. |  | Pendente |
 | GER-04 | Login | Abrir `http://localhost:8000/pt_BR/login`. | Tela de login renderizada sem quebra visual. |  | Pendente |
 | GER-05 | Usuario demo | Entrar com `jane_admin / kitten`. | Login concluido com sessao autenticada no Core. |  | Pendente |

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-bash /mnt/c/VEREDAS/scripts/wsl-stacks.sh "$@"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
+exec bash "$ROOT_DIR/scripts/wsl-stacks.sh" "$@"

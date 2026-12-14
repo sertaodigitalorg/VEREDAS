@@ -9,7 +9,7 @@ Para a primeira instalação do Core, siga o [perfil de produção](../deploy/co
 
 ## Comandos da raiz
 
-Use na raiz `c:/VEREDAS`:
+Use na raiz do checkout, em qualquer caminho:
 
 - `make up-all`: sobe Core, Edge e VEREDAS-PWA;
 - `make down-all`: derruba VEREDAS-PWA, Edge e Core;
@@ -19,6 +19,8 @@ Use na raiz `c:/VEREDAS`:
 - `make down-pwa`: derruba apenas a stack VEREDAS-PWA;
 - `make status-pwa`: mostra o estado da stack VEREDAS-PWA;
 - `make logs-pwa`: mostra os logs da stack VEREDAS-PWA.
+
+Os wrappers `bash scripts/wsl-stacks.sh status` no WSL e `.\scripts\wsl-stacks.ps1 status` no PowerShell usam o checkout onde estao instalados e verificam a presenca das tres stacks antes de executar. Consulte o [README](../README.md) para os pre-requisitos, instalacao do Make e atualizacao segura da referencia SDKA. Comandos de subida, parada ou reinicio alteram servicos reais e exigem confirmacao do ambiente e autorizacao.
 
 ## Quando operar pela raiz
 

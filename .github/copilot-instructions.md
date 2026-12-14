@@ -8,7 +8,7 @@
 
 ## Architecture
 
-- `VEREDAS-Core` is the central platform: Symfony API, Angular admin, PostgreSQL, Redis, MQTT, pgAdmin.
+- `VEREDAS-Core` is the central platform: Symfony API, observed Twig/Bootstrap admin, PostgreSQL, Redis, MQTT, pgAdmin. TD-03 remains subject to technical review.
 - `VEREDAS-Edge` is the embedded stack: Node local API, SQLite with WAL, MQTT.
 - `VEREDAS-PWA` is the web PWA hub: independent Angular PWAs for aluno, motorista, monitor e paciente with Edge-first and Core-web fallback.
 - Edge-to-Core sync must use the Core HTTP endpoint exposed by the Core stack.
