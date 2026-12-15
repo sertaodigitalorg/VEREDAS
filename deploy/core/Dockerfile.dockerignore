@@ -8,6 +8,7 @@
 !VEREDAS-Core/apps/core-web/assets/**
 !VEREDAS-Core/apps/core-web/bin/**
 !VEREDAS-Core/apps/core-web/config/**
+!VEREDAS-Core/apps/core-web/migrations/**
 !VEREDAS-Core/apps/core-web/public/**
 !VEREDAS-Core/apps/core-web/src/**
 !VEREDAS-Core/apps/core-web/templates/**

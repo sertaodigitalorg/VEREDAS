@@ -19,6 +19,10 @@ PUBLIC_ORIGIN=https://HOSTNAME_DA_HOMOLOGACAO
 CORE_HTTP_PORT=18092
 ```
 
+Quando a candidata incluir o Hub da [issue #82](https://github.com/sertaodigitalorg/VEREDAS/issues/82), inclua no arquivo de ambiente os quatro destinos efetivamente roteados: `PUBLIC_PWA_STUDENT_URL`, `PUBLIC_PWA_DRIVER_URL`, `PUBLIC_PWA_SUPERVISOR_URL` e `PUBLIC_PWA_MANAGER_URL`. Use caminhos absolutos na mesma origem ou URLs HTTPS públicos. O perfil remoto fixa `PUBLIC_PWA_ALLOW_LOCAL=0`: valores ausentes ou inválidos deixam os respectivos cartões indisponíveis. O Compose instalado no host deve ser a versão revisada que encaminha essas variáveis ao Core; registrar o arquivo não altera uma instalação existente.
+
+Após publicação autorizada, verifique em HTTPS os quatro cartões, seus destinos e os acessos esperados; confirme ausência de localhost, loopback e nomes internos. Preserve a configuração anterior para retorno. Não registre segredos nem dados pessoais nas evidências. A validação real depende da publicação da candidata e não é comprovada por este roteiro.
+
 ## Inicializar e habilitar a publicação
 
 O primeiro push em `integration` gera o artefato `core-<commit>` após a validação. Baixe `core.tar.gz` desse artefato para a VPS e compare a tag e o ID da imagem carregada com o CI. Como operador autorizado, inicie o banco dedicado com o digest configurado no arquivo de ambiente.
