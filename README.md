@@ -45,6 +45,7 @@ O vinculo recomendado entre eles e por `git submodule`, nao por fork.
 - arquitetura integrada do workspace: [docs/arquitetura-geral.md](docs/arquitetura-geral.md)
 - operacao integrada das stacks: [docs/operacao.md](docs/operacao.md)
 - manual do usuario geral: [docs/manual-usuario.md](docs/manual-usuario.md)
+- papéis, escopos e backlog do portal do cidadão: [docs/papeis-escopos-portal-cidadao.md](docs/papeis-escopos-portal-cidadao.md)
 - manual do operador funcional: [docs/manual-operador-funcional.md](docs/manual-operador-funcional.md)
 - manual de suporte tecnico: [docs/manual-suporte-tecnico.md](docs/manual-suporte-tecnico.md)
 - matriz de implantacao tecnica: [docs/matriz-implantacao-tecnica.md](docs/matriz-implantacao-tecnica.md)
