@@ -1,8 +1,10 @@
 # Homologação do VEREDAS no iContainer
 
-O GitHub Actions constrói a imagem do Core com os submódulos fixados no workspace e testa o esquema, `/health` e `/pt_BR/login` com PostgreSQL descartável. Após um push em `integration` no repositório oficial, a imagem aprovada pode ser publicada pelo canal SSH restrito da VPS. A homologação usa o proxy HTTPS existente do ICP, como no Mandacaru.
+O GitHub Actions constrói a imagem do Core a partir da composição fixada no workspace e testa o esquema, `/health` e `/pt_BR/login` com PostgreSQL descartável. Após um push em `integration` no repositório oficial, a imagem aprovada pode ser publicada pelo canal SSH restrito da VPS. A homologação usa o proxy HTTPS existente do ICP, como no Mandacaru.
 
-O primeiro ambiente entrega o Core Web e o painel administrativo, com banco dedicado e dados sintéticos. PWA e Edge têm perfis de instalação próprios.
+Este é um ambiente da plataforma central (Hub, Core e PWA) e não depende operacionalmente do VEREDAS-Edge. O checkout recursivo atual dos workflows baixa também o Edge apenas como composição de desenvolvimento/CI; sua redução a checkout mínimo deve ser avaliada na TDG-04.04, sem alteração de workflow nesta etapa. Veja a [VEREDAS-HUB-ADR-0003](arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](tdg-04-registro-separacao-edge.md).
+
+O primeiro ambiente entrega o Core Web e o painel administrativo, com banco dedicado e dados sintéticos. A PWA central possui ciclo próprio de publicação dentro da frente central; o Edge, como plataforma embarcada, possui build, instalação, homologação, versionamento e distribuição independentes.
 
 ## Preparar a VPS
 
@@ -108,3 +110,5 @@ Antes de qualquer aplicação no banco ativo:
 O teste sintético `bash deploy/core/tests/test-migracao-homologacao.sh` requer Docker e a imagem local `postgres:16`; cria um banco temporário sem rede e verifica sucesso e rollback transacional em caso de conflito. Ele não substitui o teste de uma cópia atualizada do banco da homologação.
 
 **PENDING_SYNC — ACCESS_UNKNOWN:** após o aceite do ambiente, o responsável funcional deve sincronizar no manual autorizado o endereço, o acesso e os avisos de indisponibilidade e eventual perda de dados durante recuperação. O Drive funcional não foi validado nesta alteração. Esta documentação não altera contratos do Core, Edge ou PWA; uma futura automação exige nova avaliação de impacto cruzado e atualização das fontes aplicáveis.
+
+**PENDING_SYNC — TDG-04:** após revisão e aprovação da VEREDAS-HUB-ADR-0003 e do registro TDG-04, sincronizar a separação entre plataforma central e plataforma embarcada no Acervo Institucional e, como fonte derivada, no GPT_SOURCE_VEREDAS/GPT_SOURCE_PACKS. Nenhuma publicação remota foi executada nesta etapa.

@@ -11,11 +11,22 @@ Diretriz definida em 4 de dezembro de 2026. A implementação dos mecanismos de 
 ## Fluxo entre repositórios
 
 1. As contribuições entram por `community`; a candidata avança de `community` para `integration` e, após aceite da homologação, de `integration` para `main`, preservando a governança de origem dos PRs.
-2. Em cada etapa, confira e registre o commit fixado de Core, Edge e PWA no workspace contra a branch correspondente de cada componente. A igualdade de conteúdo não implica igualdade de commits. O procedimento para conciliar os gitlinks com as regras de origem das promoções ainda requer definição revisada; não contorne os bloqueios existentes.
-3. Na `integration` oficial, o CI constrói e testa a imagem do Core e o CD de homologação permanece exclusivo da Sertão Digital. O workflow de validação da `main` oficial constrói e testa o Core em PRs para `main` e em pushes na `main`, sem publicar imagem ou executar deploy. Esses testes não substituem a validação específica do Edge e do PWA.
+2. Em cada etapa, confira e registre o commit fixado de Core e PWA no workspace contra a branch correspondente de cada componente e, quando houver composição integrada, a versão compatível do Edge. A igualdade de conteúdo não implica igualdade de commits. Os gitlinks atuais são referência de compatibilidade e desenvolvimento, não dependência operacional obrigatória do produto central em relação ao Edge. O procedimento para conciliar os gitlinks com as regras de origem das promoções ainda requer definição revisada; não contorne os bloqueios existentes nem remova gitlinks sem decisão e migração próprias.
+3. Na `integration` oficial, o CI constrói e testa a imagem do Core e o CD de homologação permanece exclusivo da Sertão Digital. O workflow de validação da `main` oficial constrói e testa o Core em PRs para `main` e em pushes na `main`, sem publicar imagem ou executar deploy. Esses testes não substituem a validação específica do PWA nem a homologação embarcada do Edge.
 4. Cada prefeitura recebe uma versão aprovada da `main` oficial em seu fork e administra seu próprio CI/CD, credenciais e ambiente. O workflow oficial de homologação não publica por forks. A seleção da versão e a aprovação da publicação municipal permanecem com os responsáveis autorizados.
 
 O workflow de validação da `main` usa PostgreSQL descartável e dados sintéticos; não comprova compatibilidade com bancos já existentes. Cada implantação deve validar migrações, backup e recuperação para seu ambiente.
+
+## Plataformas central e embarcada
+
+Conforme a [VEREDAS-HUB-ADR-0003](arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](tdg-04-registro-separacao-edge.md), o ecossistema possui duas frentes complementares com governança compartilhada:
+
+- **Plataforma central:** Hub, Core e PWA, infraestrutura central, banco de dados e CI/CD integrado de produto. Deve poder ser instalada e executada sem o Edge.
+- **Plataforma embarcada:** VEREDAS-Edge, gateways, firmware, RFID, NFC, GPS, sensores, operação offline e sincronização, com build, instalação, homologação, versionamento, CI/CD e distribuição independentes. Dispositivos previstos ou candidatos só devem ser descritos como homologados quando constarem de matriz aprovada, com dispositivo, arquitetura, versão e evidências.
+
+O Edge não é dependência operacional obrigatória do Hub. A integração ocorre por APIs, protocolos e contratos versionados, e o Hub pode registrar versões compatíveis do Edge sem exigir sua execução local. A distribuição municipal do produto central e a distribuição embarcada são independentes; uma não deve bloquear a outra, salvo incompatibilidade de contrato explicitamente registrada. Atualizações OTA do Edge não são obrigatórias no MVP embarcado.
+
+A separação operacional não altera Rulesets, checks obrigatórios, proveniência das promoções nem o fluxo feature/fix para `community`, `integration` e `main` nos quatro repositórios. O Edge permanece como primeiro piloto da correção de governança da TDG-04.02.
 
 ## Rastreabilidade da candidata
 
@@ -27,7 +38,7 @@ A [regra de contribuição](../.github/copilot-instructions.md#rastreabilidade-d
 
 O [roteiro de homologação](homologacao-icontainer.md) descreve a instalação no iContainer e a ativação das publicações automáticas.
 
-Cada atualização na branch de integração deve validar a revisão completa, incluindo os commits dos submódulos fixados. Após sucesso no CI, o CD publica os artefatos dessa mesma revisão e roda os testes de fumaça em HTTPS. Publicações concorrentes devem ser serializadas. Uma falha no CI bloqueia a publicação. Uma falha na implantação ou no teste de fumaça deve ser registrada no resultado do pipeline.
+Cada atualização na branch de integração deve validar a revisão central completa, incluindo os commits fixados de Core e PWA. Enquanto existir, o gitlink do Edge é apenas referência de compatibilidade e não deve exigir checkout, build ou artefatos embarcados no CI do produto central. Após sucesso no CI, o CD publica os artefatos dessa mesma revisão e roda os testes de fumaça em HTTPS. Publicações concorrentes devem ser serializadas. Uma falha no CI bloqueia a publicação. Uma falha na implantação ou no teste de fumaça deve ser registrada no resultado do pipeline.
 
 No iContainer, usar projeto Compose, rotas, portas locais, credenciais, volumes e banco próprios do VEREDAS. Aplicar o padrão de proxy HTTPS do Mandacaru com serviços HTTP atrás do proxy e banco em rede privada. Usar dados sintéticos nos testes controlados.
 
