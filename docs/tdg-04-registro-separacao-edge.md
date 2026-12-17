@@ -1,12 +1,12 @@
 # TDG-04 — Registro da separação operacional do Edge
 
 - **Data do inventário:** 2026-12-16
-- **Status:** TDG-04.01 com revisão final e isolamento documental local concluídos; inventário técnico concluído em leitura; publicação remota aguardando aprovação separada
-- **Decisão:** separação operacional do VEREDAS-Edge aprovada institucionalmente em 16/12/2026
-- **ADR preparada:** `VEREDAS-HUB-ADR-0003` em docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md
-- **Identificação institucional proposta:** `VEREDAS-HUB-ADR-XXXX`, `VEREDAS-CORE-ADR-XXXX`, `VEREDAS-PWA-ADR-XXXX` e `VEREDAS-EDGE-ADR-XXXX`, com sequência numérica própria por repositório e sem renumerar ADRs históricas.
-- **Disponibilidade da VEREDAS-HUB-ADR-0003 no Hub:** confirmada em leitura. Não há VEREDAS-HUB-ADR-0003 nas árvores remotas `community`, `integration` ou `main` do Hub; em `community` e `integration` consta apenas `docs/arquitetura/adr-0002-monitoramento-e-checklists.md` e na `main` não foi localizado arquivo ADR. Também não foi localizada ocorrência de `VEREDAS-HUB-ADR` na organização. Logo, `VEREDAS-HUB-ADR-0003` é a identificação definitiva proposta, sujeita apenas à aprovação de publicação.
-- **Restrições respeitadas:** sem remoção de gitlinks, alteração funcional, Compose, workflows, Rulesets, permissões, fechamento de PRs, merge, push, deploy, VPS, publicação remota, bypass ou remoção temporária de checks.
+- **Status:** TDG-04.01 encerrada documentalmente; decisão APPROVED e implementação PENDING VALIDATION; branch documental `docs/tdg04-separacao-operacional-edge` criada a partir da `community` remota `43b393fa4dca845c9ac76b562158cedc13a48c9d`; patch arquitetural aplicado no commit `2c19b59fba214ecf0d123f5659049d8a66d2d3ad`; formalização GOV-04 registrada em commit documental separado; PR para `community` aguardando revisão e merge pelo fluxo institucional; sincronização institucional em PENDING_SYNC até o merge documental
+- **Decisão:** separação operacional do VEREDAS-Edge aprovada definitivamente por Wellington Carvalho em 16/12/2026
+- **ADR aprovada:** `VEREDAS-HUB-ADR-0003` em docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md
+- **Identificação institucional aprovada:** `VEREDAS-HUB-ADR-XXXX`, `VEREDAS-CORE-ADR-XXXX`, `VEREDAS-PWA-ADR-XXXX` e `VEREDAS-EDGE-ADR-XXXX`, com sequência numérica própria por repositório e sem renumerar ADRs históricas.
+- **Disponibilidade da VEREDAS-HUB-ADR-0003 no Hub:** confirmada em leitura. Não há VEREDAS-HUB-ADR-0003 nas árvores remotas `community`, `integration` ou `main` do Hub; em `community` e `integration` consta apenas `docs/arquitetura/adr-0002-monitoramento-e-checklists.md` e na `main` não foi localizado arquivo ADR. Também não foi localizada ocorrência de `VEREDAS-HUB-ADR` na organização. Logo, `VEREDAS-HUB-ADR-0003` é a identificação definitiva aprovada.
+- **Restrições respeitadas:** sem remoção de gitlinks, alteração funcional, Compose, workflows, Rulesets, permissões, fechamento de PRs, merge, promoção, deploy, acesso à VPS, bypass ou remoção temporária de checks. Push e PR documentais foram autorizados; o piloto TDG-04.02 no Edge é somente local, sem publicação remota.
 
 ## 1. Estado preservado
 
@@ -29,9 +29,9 @@ Gitlinks do Hub:
 
 Revalidação em leitura nesta revisão final: os gitlinks do Hub permanecem os da tabela acima. Houve divergência em relação ao snapshot inicial apenas no Core, por avanço já registrado da correção GOV-04: `community` em 91bc6828 e `integration` em 318c70b5, diferindo da candidata anterior 776fea5b somente pelo workflow de governança, conforme a issue #45. A `main` do Core permanece em 43bdb2d0. Essa divergência não altera a decisão TDG-04, mas deve ser considerada na TDG-04.02 e no gate específico da dependência circular do Core.
 
-Bloqueadores e PRs preservados, sem fechamento, merge ou alteração nesta etapa: Core PR #45 aberto, ready, `integration` para `main`, head 318c70b5, BLOCKED; Core PR #48 aberto, ready, `fix/gov-04-transicao-controlada` para `community`, head db3ed925, BLOCKED; VEREDAS PR #91 aberto BLOCKED; PR #92 aberto DIRTY; PR #93 aberto DIRTY, `community` para `main`; VEREDAS PR #95 aberto BLOCKED; PR #96 aberto BLOCKED. A existência do PR #48 não autoriza, nesta etapa, troca de contexto em Ruleset nem remoção temporária de check obrigatório.
+Bloqueadores e PRs revalidados em leitura, sem fechamento ou alteração por esta frente: Core PR #45 aberto, ready, `integration` para `main`, head 318c70b5, BLOCKED, com `Issues vinculadas` falhando e `Origem e autoria da promoção` verde; VEREDAS PR #91 aberto BLOCKED; PR #92 aberto DIRTY; PR #93 aberto DIRTY, `community` para `main`; VEREDAS PR #95 aberto BLOCKED; PR #96 aberto BLOCKED. Divergência objetiva em relação ao snapshot anterior: o Core PR #48 consta MERGED em 2026-12-16T23:56:04Z, merge `c8c451c3350910817e6ee749ec94e2062f683448`. Esse merge não autoriza troca de contexto em Ruleset, remoção temporária de check obrigatório, bypass ou promoção.
 
-Estado local observado: Hub em branch feat/lote-85-consolidacao-core, HEAD 3e3a028379d1d6f0a13ead3713d38c9059e16e83, ahead 3 e behind 1 em relação ao upstream. Os três commits locais do lote #85 tocam somente gitlinks de Core/Edge e `deploy/core/Dockerfile.dockerignore`; o commit remoto atrás toca somente o gitlink do Core. Submódulos locais apontam para Core 48dc5c4f, Edge 7972394b e PWA f82a2273. As alterações documentais da TDG-04.01 estão na mesma worktree e devem ser isoladas em patch próprio para não contaminar o lote #85.
+Estado local revalidado: worktree original do Hub em branch feat/lote-85-consolidacao-core, HEAD 3e3a028379d1d6f0a13ead3713d38c9059e16e83, ahead 3 e behind 1 em relação ao upstream. Os três commits locais do lote #85 tocam somente gitlinks de Core/Edge e `deploy/core/Dockerfile.dockerignore`; o commit remoto atrás toca somente o gitlink do Core. Submódulos locais apontam para Core 48dc5c4f, Edge 7972394b e PWA f82a2273. A publicação documental usa worktree independente em `.worktrees/tdg04-separacao-operacional-edge`, sem contaminar o lote #85.
 
 ## 2. Inventário classificado de dependências do Edge
 
@@ -183,11 +183,11 @@ Inventário local da worktree `feat/lote-85-consolidacao-core`:
 
 Evidência de preservação: HEAD local 3e3a028379d1d6f0a13ead3713d38c9059e16e83; gitlinks locais Core 48dc5c4f, Edge 7972394b e PWA f82a2273; blob de `deploy/core/Dockerfile.dockerignore` em 1fc4ee224dad7bbb3df262ef17d626d7c4039b76. Os blobs-base dos onze documentos modificados conferem com a `community` remota do Hub, o que permite preparar patch aplicável sobre `community` 43b393fa sem carregar o lote #85.
 
-Branch proposta, ainda não criada: `docs/tdg04-separacao-operacional-edge`, a partir de `community`, somente após aprovação. Não executar reset, stash, checkout destrutivo, clean, commit ou push nesta etapa. O patch exclusivamente documental foi gerado localmente em `.memory/tdg-04-01-documental.patch`, fora do conjunto versionável proposto, excluindo a seção MQ-10 pré-existente e qualquer arquivo do lote #85. Sua aplicação foi validada em cópia isolada sobre os blobs-base conferidos com a `community` remota; o hash SHA-256 do patch deve ser registrado no handoff e no relatório final, não dentro do próprio patch, para evitar autorreferência.
+Branch documental criada: `docs/tdg04-separacao-operacional-edge`, em worktree independente a partir da `community` remota `43b393fa4dca845c9ac76b562158cedc13a48c9d`. O patch `.memory/tdg-04-01-documental.patch`, com 82.791 bytes e SHA-256 `77B8851A5DF940080C67026E44A5057F1083ED7C3C7B50D5E77A7421CCDE569C`, foi recalculado, verificado com `git apply --check`, aplicado sem conflito e commitado como `2c19b59fba214ecf0d123f5659049d8a66d2d3ad`, com exatamente 13 arquivos documentais, 472 inserções e 78 deleções. A formalização GOV-04 e a atualização de status são commit documental separado. Não foi executado reset, stash, checkout destrutivo, clean ou rebase. Push da branch e abertura do PR para `community` estão autorizados; merge não está autorizado.
 
 ## 12. Matriz de sincronização institucional
 
-Nenhuma publicação remota foi executada. Após aprovação, sincronizar nesta ordem, respeitando a estrutura de cada destino:
+A sincronização institucional está autorizada de forma condicionada e permanece em **PENDING_SYNC** enquanto o PR documental estiver aberto. Somente após aprovação e merge efetivo pelo responsável autorizado, sincronizar nesta ordem, respeitando a estrutura de cada destino. A autorização de sincronização não constitui autorização de merge:
 
 | Destino | Natureza | Conteúdo a sincronizar | Observação |
 |---|---|---|---|
@@ -195,12 +195,12 @@ Nenhuma publicação remota foi executada. Após aprovação, sincronizar nesta 
 | GPT_SOURCE_VEREDAS | fonte derivada sincronizada | resumo da decisão, matrizes e ponteiros para ADR, registro TDG-04 e Acervo | nunca tratar como MASTER |
 | GPT_SOURCE_PACKS | fonte derivada sincronizada | pacote derivado correspondente ao GPT_SOURCE_VEREDAS | sincronizar somente após o Acervo e o GPT_SOURCE |
 | SD-Knowledge | conhecimento institucional | proposta para `products.yaml`, `repositories.yaml`, `knowledge.yaml` e Skill `veredas`: quatro repositórios, duas frentes e governança compartilhada | depende do processo SDKA; Skill permanece conforme índice vigente |
-| Issue central VEREDAS#45 | evidência e rastreabilidade | comentário com decisão, ADR, inventário, isolamento, lacuna GOV-04-T01–T14 e próximos gates | somente com autorização de publicação |
-| Issue VEREDAS#6 | aprovação de ADRs e sincronização | registro da identificação institucional de ADRs, disponibilidade da VEREDAS-HUB-ADR-0003 e PENDING_SYNC de Acervo/GPT_SOURCE | somente com autorização de publicação |
+| Issue central VEREDAS#45 | evidência e rastreabilidade | comentário com decisão, ADR, inventário, isolamento, matriz GOV-04-T01–T14 formalizada e próximos gates | comentário autorizado nesta etapa; sincronização posterior somente após o merge documental |
+| Issue VEREDAS#6 | aprovação de ADRs e sincronização | aprovação definitiva da VEREDAS-HUB-ADR-0003, padronização institucional de identificadores, sequência independente por repositório, referência ao PR documental e PENDING_SYNC de Acervo/GPT_SOURCE | comentário autorizado nesta etapa; sincronização posterior somente após o merge documental |
 
 ## 13. Preparação da TDG-04.02 e relatório P0 recuperado
 
-O relatório de contenção e diagnóstico P0 recuperado é o registro GOV-04 na issue central #45. Síntese fiel: promoção legítima `integration` para `main` do Core foi bloqueada porque o workflow vigente na `main` usava REST 2026-03-10, versão que removeu `merge_commit_sha`; a correção mínima validada fixa REST 2022-11-28 somente na consulta de proveniência. A correção foi integrada em `community` e `integration` do Core, mas a `main` ainda executa o validador legado, criando dependência circular de adoção. O PR #48 prepara transição controlada, porém esta etapa não autoriza remoção temporária de checks obrigatórios, troca de contexto em Ruleset, bypass ou merge.
+O relatório de contenção e diagnóstico P0 recuperado é o registro GOV-04 na issue central #45. Síntese fiel: promoção legítima `integration` para `main` do Core foi bloqueada porque o workflow vigente na `main` usava REST 2026-03-10, versão que removeu `merge_commit_sha`; a correção mínima validada fixa REST 2022-11-28 somente na consulta de proveniência. A correção foi integrada em `community` e `integration` do Core, mas a `main` ainda executa o validador legado, criando dependência circular de adoção. Revalidação em leitura: Core `community` 91bc6828, `integration` 318c70b5 e `main` 43bdb2d0; a comparação da candidata anterior 776fea5b para 318c70b5 confirma diferença restrita a `.github/workflows/governanca-promocoes.yml`. O Core PR #48 consta MERGED em 2026-12-16T23:56:04Z, merge `c8c451c3350910817e6ee749ec94e2062f683448`, mas isso não encerra a dependência circular nem autoriza remoção temporária de checks obrigatórios, troca de contexto em Ruleset, bypass, merge ou promoção.
 
 Arquitetura mínima preservada para a TDG-04.02:
 
@@ -216,7 +216,7 @@ Arquitetura mínima preservada para a TDG-04.02:
 
 Plano executável proposto, dependente de autorizações separadas por etapa:
 
-1. Recuperar a matriz GOV-04-T01 a GOV-04-T14 de fonte autoritativa ou redefini-la formalmente; sem isso, não declarar conformidade nem iniciar execução.
+1. Executar a matriz GOV-04-T01 a GOV-04-T14 formalizada abaixo, começando pelos testes locais do piloto no Edge; não declarar conformidade real no GitHub apenas por testes locais, simulações ou evidências de outro repositório.
 2. Congelar inventário somente leitura dos quatro repositórios: branches, Rulesets, policies Actions, workflows vigentes por branch, PRs experimentais e checks obrigatórios.
 3. Preparar no Edge, como piloto, a cópia equivalente da governança e sua suíte positiva/negativa, sem alterar Rulesets ou nomes de checks.
 4. Validar localmente e em PR para `community` do Edge, com diagnóstico sanitizado e evidências por SHA.
@@ -225,27 +225,53 @@ Plano executável proposto, dependente de autorizações separadas por etapa:
 7. Tratar a dependência circular do Core em Technical Decision Gate específico, separado da TDG-04.02 e da publicação documental.
 8. Encerrar com relatório de contenção atualizado, riscos residuais e decisão explícita sobre PRs experimentais, sem fechamento automático.
 
-### Matriz GOV-04-T01 a GOV-04-T14 — lacuna registrada
+### Matriz GOV-04-T01 a GOV-04-T14 — formalização aprovada
 
-A matriz GOV-04-T01 a GOV-04-T14 não foi localizada nas fontes acessíveis nesta revisão: busca no workspace e em `C:/SD`, handoffs locais, Sandbox local, SD-Knowledge local, código, issues e PRs da organização, comentários das issues #45 e #6 e relatório de homologação na branch `fix/governanca-checks-pr-45`. A busca por `GOV-04-T01` retornou apenas a issue #45 por correspondência ampla, sem a matriz. Portanto, T01 a T14 ficam registrados como **NÃO RECUPERADOS / NÃO EXECUTADOS nesta etapa**, e nenhum deles deve ser declarado PASS. A incorporação integral exige a fonte autoritativa ou redefinição formal aprovada antes da TDG-04.02.
+A matriz abaixo foi recuperada das discussões institucionais anteriores e formalmente aprovada por Wellington Carvalho em 16/12/2026 para incorporação a este registro. Todos os testes iniciam como **NOT EXECUTED**. Para cada execução, registrar obrigatoriamente: identificador, cenário, pré-condições, repositório, tipo de teste, branches, PRs envolvidos quando aplicável, SHA, resultado esperado, resultado observado, evidência, data, limitações e classificação. Classificações permitidas: NOT EXECUTED, PASS, FAIL, PARTIAL, BLOCKED e NOT APPLICABLE mediante justificativa. Distinguir testes unitários, simulações locais, integração e execução real no GitHub; um teste local aprovado não comprova automaticamente a eficácia do Ruleset remoto. Não declarar GOV-04 encerrado antes da validação real.
 
-## 14. Autorizações necessárias e riscos residuais
+| ID | Cenário | Resultado esperado | Classificação inicial | Evidência e limitações |
+|---|---|---|---|---|
+| GOV-04-T01 | Promoção legítima com PR anterior mesclado e publicação correspondente. | PASS. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T02 | Promoção sem PR anterior correspondente. | Bloqueio. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T03 | PR anterior existente, porém não mesclado. | Bloqueio. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T04 | Issue de publicação divergente entre as promoções. | Bloqueio. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T05 | Origem ou destino incompatível com o fluxo institucional. | Bloqueio. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T06 | SHA da candidata divergente do merge anterior. | Bloqueio. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T07 | Múltiplos PRs associados ao SHA, porém somente um satisfaz integralmente os critérios de proveniência. | PASS. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T08 | Múltiplas promoções anteriores elegíveis, produzindo proveniência ambígua. | Bloqueio. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T09 | API indisponível, resposta inválida ou inconclusiva. | Bloqueio fail-closed, com diagnóstico sanitizado. | NOT EXECUTED | Evidência completa pendente, sem exposição de segredos. |
+| GOV-04-T10 | Reexecução após inconsistência temporária da API. | Resultado coerente com o estado efetivamente validado, sem aceitar evidências obsoletas. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T11 | Alteração relevante do PR após validação. | Revalidação obrigatória. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T12 | Reutilização indevida de check de outro PR, destino ou contexto. | Impedir que o sucesso de um contexto autorize uma promoção inválida. | NOT EXECUTED | Evidência completa pendente. |
+| GOV-04-T13 | Promoção legítima com ancestralidade divergente e sem conflitos. | Decisão conforme a política efetiva de integração, sem considerar a divergência isoladamente como violação de proveniência. A aprovação de proveniência não substitui a validação técnica da árvore resultante do merge. | NOT EXECUTED | Evidência completa pendente, incluindo validação da árvore resultante quando aplicável. |
+| GOV-04-T14 | Promoção da própria correção de governança. | Processo seguro, rastreável e auditável, preservando as proteções institucionais. Este teste não autoriza bypass ou remoção de checks. | NOT EXECUTED | Evidência completa pendente; execução real depende de autorizações separadas. |
 
-Autorizações separadas ainda necessárias:
+## 14. Autorizações utilizadas, pendentes e riscos residuais
 
-- aprovar a identificação institucional de ADRs e a VEREDAS-HUB-ADR-0003 para publicação;
-- criar a branch `docs/tdg04-separacao-operacional-edge`, aplicar o patch isolado, commitar e abrir PR documental;
-- comentar nas issues #45 e #6 e sincronizar Acervo, GPT_SOURCE_VEREDAS, GPT_SOURCE_PACKS e SD-Knowledge;
-- fornecer ou redefinir formalmente a matriz GOV-04-T01 a GOV-04-T14;
-- executar a TDG-04.02 com piloto no Edge e qualquer promoção entre branches;
-- decidir, em Technical Decision Gate específico, a resolução da dependência circular do Core.
+Autorizações expressas de Wellington Carvalho em 16/12/2026 utilizadas nesta execução:
 
-Riscos residuais: contaminar o lote #85 se o patch não for isolado; incluir a seção MQ-10 pré-existente no PR documental; publicar antes de recuperar a matriz GOV-04; confundir capacidade prevista com homologada; sincronizar fonte derivada como se fosse MASTER; e tratar a transição preparada no Core PR #48 como autorização para alterar Ruleset ou remover check obrigatório.
+- aprovação definitiva da VEREDAS-HUB-ADR-0003 e padronização institucional dos identificadores das ADRs;
+- formalização da matriz GOV-04-T01–T14;
+- criação de branch documental independente, aplicação do patch isolado, commit, push e abertura de PR documental para `community`;
+- atualização das issues VEREDAS#45 e VEREDAS#6;
+- sincronização institucional somente após aprovação e merge documental;
+- implementação local do piloto TDG-04.02 no Edge e execução dos testes locais correspondentes.
+
+Autorizações ainda necessárias:
+
+- merge do PR documental e qualquer promoção entre branches;
+- alteração de Rulesets, Branch Protection, permissões, políticas de Actions, equipes ou checks obrigatórios;
+- bypass administrativo ou remoção temporária de checks;
+- publicação remota do piloto Edge, abertura de PR remoto do piloto ou adoção nas branches protegidas;
+- decisão e execução, em Technical Decision Gate específico, da resolução da dependência circular do Core;
+- deploy, acesso à VPS ou qualquer alteração funcional fora do escopo documental e do piloto local autorizado.
+
+Riscos residuais: contaminar o lote #85 se a worktree documental não permanecer isolada; incluir a seção MQ-10 pré-existente no PR documental; declarar conformidade GOV-04 apenas por testes locais; confundir capacidade prevista com homologada; sincronizar fonte derivada como se fosse MASTER ou antes do merge documental; tratar o merge do Core PR #48 como autorização para alterar Ruleset, remover check obrigatório, promover branches ou encerrar a dependência circular; e reutilizar evidência ou check de outro PR, SHA, destino, contexto ou repositório como prova local.
 
 ## 15. Resultado GO / NO-GO
 
-**GO** local concluído: correções pontuais aplicadas, patch documental isolado gerado e validado e handoff a atualizar nesta etapa. **NO-GO** para publicação documental remota nesta etapa, até aprovação separada e decisão sobre a fonte da matriz GOV-04-T01–T14. Também é **NO-GO** para iniciar a execução da TDG-04.02 sem a matriz recuperada ou redefinida formalmente.
+**GO** para publicação documental por branch e PR para `community`, sem merge nesta etapa. **GO** para implementação e testes locais do piloto TDG-04.02 no Edge, sem publicação remota. **NO-GO** para merge, promoção, alteração de Rulesets ou checks, bypass, publicação remota do piloto Edge, deploy, acesso à VPS e sincronização institucional antes do merge documental. A matriz GOV-04 está formalizada, mas permanece **NOT EXECUTED** até a produção das evidências correspondentes; GOV-04 não está encerrado.
 
 ## 16. Próxima ação recomendada
 
-Atualizar `.memory/handoff-chats.md` com o hash do patch, as evidências de isolamento e a lacuna GOV-04-T01–T14, e aguardar aprovação antes de branch, commit, push, PR, comentários em issues ou sincronização institucional.
+Commitar separadamente esta formalização GOV-04, publicar a branch documental, abrir o PR para `community`, atualizar as issues #45 e #6 sem duplicidade, reconciliar o Core somente em leitura, preparar a worktree local isolada do Edge para o piloto TDG-04.02, executar os testes locais, consolidar evidências e atualizar `.memory/handoff-chats.md`. Manter PENDING_SYNC até confirmação do merge documental e aguardar nova autorização antes de merge, promoção, publicação remota do piloto ou modificação de proteções.

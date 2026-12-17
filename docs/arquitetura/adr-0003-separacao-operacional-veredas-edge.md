@@ -1,10 +1,12 @@
 # VEREDAS-HUB-ADR-0003 — Separação operacional do VEREDAS-Edge
 
-- **Status:** decisão institucional aprovada em 16/12/2026; ADR revisada localmente na TDG-04.01 e aguardando aprovação separada para publicação pelo fluxo institucional
+- **Status da decisão:** APPROVED — aprovação definitiva por Wellington Carvalho em 16/12/2026
+- **Status da implementação:** PENDING VALIDATION
+- **Publicação:** branch documental `docs/tdg04-separacao-operacional-edge` para `community`, aguardando revisão e merge pelo fluxo institucional; merge não autorizado nesta etapa
 - **Data:** 2026-12-16
 - **Relacionados:** TDG-04, GOV-04, issue central sertaodigitalorg/VEREDAS#45, issue VEREDAS#6, VEREDAS-HUB-ADR-0002 e registro TDG-04.01
-- **Identificação institucional proposta:** `VEREDAS-HUB-ADR-XXXX`, `VEREDAS-CORE-ADR-XXXX`, `VEREDAS-PWA-ADR-XXXX` e `VEREDAS-EDGE-ADR-XXXX`. Cada repositório mantém sua própria sequência numérica. ADRs históricas não serão renumeradas; o prefixo institucional deve ser usado nas novas referências para evitar ambiguidade entre repositórios.
-- **Disponibilidade confirmada em leitura:** não há VEREDAS-HUB-ADR-0003 nas árvores remotas `community`, `integration` ou `main` do Hub. Em `community` e `integration` consta apenas `docs/arquitetura/adr-0002-monitoramento-e-checklists.md`; na `main` não foi localizado arquivo ADR. Também não foi localizada ocorrência de `VEREDAS-HUB-ADR` na organização. Portanto, `VEREDAS-HUB-ADR-0003` está disponível como identificação proposta, sujeita à aprovação de publicação.
+- **Identificação institucional aprovada:** `VEREDAS-HUB-ADR-XXXX`, `VEREDAS-CORE-ADR-XXXX`, `VEREDAS-PWA-ADR-XXXX` e `VEREDAS-EDGE-ADR-XXXX`. Cada repositório mantém sua própria sequência numérica. ADRs históricas não serão renumeradas; o prefixo institucional deve ser usado nas novas referências para evitar ambiguidade entre repositórios.
+- **Disponibilidade confirmada em leitura:** não há VEREDAS-HUB-ADR-0003 nas árvores remotas `community`, `integration` ou `main` do Hub. Em `community` e `integration` consta apenas `docs/arquitetura/adr-0002-monitoramento-e-checklists.md`; na `main` não foi localizado arquivo ADR. Também não foi localizada ocorrência de `VEREDAS-HUB-ADR` na organização. Portanto, `VEREDAS-HUB-ADR-0003` é a identificação definitiva aprovada para esta decisão.
 
 ## Contexto
 
@@ -80,9 +82,9 @@ Esta ADR não autoriza, por si só:
 - alteração de Rulesets, permissões ou checks obrigatórios;
 - fechamento de PRs, merge, push, deploy ou acesso à VPS;
 - bypass administrativo ou remoção temporária de checks;
-- publicação remota de documentos.
+- merge ou promoção desta publicação documental.
 
-Os bloqueadores e PRs experimentais existentes permanecem preservados nesta etapa documental, incluindo Core PR #45, VEREDAS PRs #91, #92 e #93 e os PRs de governança VEREDAS #95 e #96. Esta ADR e a TDG-04.01 não autorizam fechamento, merge, remoção temporária de checks obrigatórios, bypass administrativo ou qualquer transição de Ruleset. A dependência circular de adoção da correção no Core deve ser tratada em Technical Decision Gate específico, separado da publicação documental e da TDG-04.02.
+Os bloqueadores e PRs experimentais existentes permanecem preservados, incluindo Core PR #45 (BLOCKED) e VEREDAS PRs #91, #92, #93, #95 e #96. Revalidação em leitura em 16/12/2026: o Core PR #48 consta MERGED às 23:56:04 UTC, merge `c8c451c3350910817e6ee749ec94e2062f683448`, divergindo do snapshot anterior em que estava aberto e BLOCKED. Esta ADR não autoriza fechamento de PRs, merge, remoção temporária de checks obrigatórios, bypass administrativo ou qualquer transição de Ruleset. A dependência circular de adoção da correção no Core deve ser tratada em Technical Decision Gate específico, separado da publicação documental e da TDG-04.02.
 
 ## Critérios de conformidade
 
