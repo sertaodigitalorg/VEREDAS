@@ -1,6 +1,6 @@
 # Primeira publicação do Core
 
-Este perfil entrega o Core e o painel administrativo com PostgreSQL privado. A VM usa o Nginx no host para HTTPS. Edge e PWAs têm ciclos de publicação próprios. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada.
+Este perfil entrega a plataforma central — Core e painel administrativo com PostgreSQL privado — sem dependência operacional do VEREDAS-Edge. A VM usa o Nginx no host para HTTPS. As PWAs pertencem à frente central e possuem ciclo próprio de publicação; o Edge é a plataforma embarcada, com build, instalação, homologação, versionamento e distribuição independentes. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada. Veja a [VEREDAS-HUB-ADR-0003](../../docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](../../docs/tdg-04-registro-separacao-edge.md).
 
 O Compose recebe imagens e segredos por arquivo externo. O servidor PHP roda com `APP_ENV=prod`. O processo web inicia o Apache. A criação do esquema e do primeiro usuário são operações explícitas.
 
@@ -19,7 +19,7 @@ Os endereços são sintéticos; substitua-os pela topologia aprovada. Use caminh
 
 ## Preparar a versão candidata
 
-No checkout da revisão revisada da `main`, confira `git status --short --branch` e `git submodule status`. Os submódulos devem corresponder aos ponteiros da revisão. Rode como o operador inicialmente conectado por SSH.
+No checkout da revisão revisada da `main`, confira `git status --short --branch` e o ponteiro do `VEREDAS-Core`, que deve corresponder à revisão aprovada. Se o clone tiver sido feito sem submódulos, inicialize somente o Core com `git submodule update --init VEREDAS-Core`. O gitlink do `VEREDAS-Edge`, enquanto existir no Hub, é referência de compatibilidade e desenvolvimento, não requisito de build ou execução deste perfil; sua eventual remoção exige decisão e migração próprias. Rode como o operador inicialmente conectado por SSH.
 
 ```bash
 cd "$HOME/veredas"
