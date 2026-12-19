@@ -37,15 +37,37 @@ jobs:
       - name: Validar configuração pública do Hub
         run: bash deploy/core/tests/test-configuracao-hub.sh
 
+      - name: Validar baseline Doctrine antes do build (CD-02)
+        run: python3 .github/scripts/validar_core_doctrine.py --root VEREDAS-Core/apps/core-web
+
       - name: Construir imagem da revisão
         run: docker build -f deploy/core/Dockerfile -t "$CORE_IMAGE" .
 
-      - name: Validar esquema e HTTP com dados sintéticos
+      - name: Validar baseline Doctrine dentro da imagem (CD-02)
+        run: |
+          extraido="$RUNNER_TEMP/core-image"
+          mkdir -p "$extraido"
+          container=$(docker create "$CORE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker cp "$container:/app/config" "$extraido/config"
+          docker cp "$container:/app/migrations" "$extraido/migrations"
+          docker run --rm -e APP_ENV=prod -e APP_DEBUG=0 \
+            -e APP_SECRET=segredo-sintetico-ci \
+            -e DATABASE_URL='postgresql://veredas:senha-sintetica-ci@db:5432/veredas?serverVersion=16&charset=utf8' \
+            "$CORE_IMAGE" php bin/console debug:config doctrine_migrations --no-interaction \
+            > "$RUNNER_TEMP/doctrine-migrations-efetiva.yaml"
+          python3 .github/scripts/validar_core_doctrine.py --root "$extraido" \
+            --effective-config "$RUNNER_TEMP/doctrine-migrations-efetiva.yaml"
+
+      - name: Validar migrations, esquema e HTTP com dados sintéticos
         run: |
           compose=(docker compose -f deploy/core/compose.yaml)
           "${compose[@]}" up -d --wait --wait-timeout 120 db
           "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
-            php bin/console doctrine:schema:create --no-interaction
+            php bin/console doctrine:migrations:migrate --no-interaction
+          "${compose[@]}" exec -T db psql -U veredas -d veredas -tAc \
+            "SELECT version FROM doctrine_migration_versions ORDER BY version" \
+            | grep -F 'Version20261211115830'
           "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
             php bin/console doctrine:schema:validate --no-interaction
           "${compose[@]}" up -d --wait --wait-timeout 150 core-web
