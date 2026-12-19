@@ -23,6 +23,29 @@ Ao iniciar a homologação, registrar uma issue no VEREDAS com título iniciado 
 
 A [regra de contribuição](../.github/copilot-instructions.md#rastreabilidade-de-contribuições-e-publicações) também orienta a conferência das issues de trabalho na entrada por `community`.
 
+### Validação automática da rastreabilidade
+
+O check `Issues vinculadas` valida a mesma issue `Publicação:` nas duas etapas da
+promoção. Em um PR para `main`, o SHA de `integration` deve corresponder ao merge
+de uma única promoção `community -> integration`, e a referência dessa promoção
+deve ser idêntica à referência do novo PR.
+
+Como os status checks do GitHub são associados ao commit, o workflow consulta e
+valida em conjunto todos os PRs abertos que compartilham o mesmo SHA. Uma
+execução válida de outro PR não pode aprovar o contexto enquanto qualquer PR
+aberto com esse SHA violar a política. Eventos do PR que alteram descrição,
+conteúdo ou estado reexecutam a validação; o fechamento também revalida os PRs
+restantes. As execuções concorrentes são serializadas por repositório e SHA.
+
+O evento `pull_request_target` nunca executa o código da contribuição. O checkout
+é fixado explicitamente em `github.event.pull_request.base.sha`, proveniente da
+branch protegida, e usa credenciais não persistentes.
+
+Como o repositório é público, uma política de execução do GitHub Actions deve
+autorizar `pull_request_target` exclusivamente para
+`.github/workflows/governanca-promocoes.yml`. Não amplie a autorização para
+outros workflows nem permita checkout ou execução do head do PR.
+
 ## Homologação no iContainer
 
 O [roteiro de homologação](homologacao-icontainer.md) descreve a instalação no iContainer e a ativação das publicações automáticas.
