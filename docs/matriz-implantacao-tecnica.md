@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de infraestrutura em formato de planilha Markdown, com foco em subida das stacks, disponibilidade dos servicos, validacao basica do Core e do Edge e handoff para a validacao funcional.
+Padronizar a implantacao tecnica do VEREDAS e o smoke test inicial de infraestrutura em formato de planilha Markdown. A plataforma central (Hub, Core e PWA) deve ser implantavel e validavel sem o Edge; a plataforma embarcada (VEREDAS-Edge) possui instalacao, homologacao e distribuicao proprias. Os itens que sobem Core e Edge juntos valem apenas para desenvolvimento ou validacao integrada opcional. Veja a [VEREDAS-HUB-ADR-0003](arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](tdg-04-registro-separacao-edge.md).
 
 ## Como usar
 
@@ -15,32 +15,32 @@ Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de 
 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
-| TEC-01 | Pre-requisito | Confirmar Windows com WSL funcional e Docker Desktop integrado ao WSL. | Ambiente base apto para subir Core e Edge. |  | Pendente |
+| TEC-01 | Pre-requisito | Confirmar Windows com WSL funcional e Docker Desktop integrado ao WSL. | Ambiente base apto para subir a frente central e, quando aplicavel, a embarcada. |  | Pendente |
 | TEC-02 | Pre-requisito | Confirmar Git instalado e `make` disponivel no WSL. | Ferramentas minimas de operacao disponiveis. |  | Pendente |
-| TEC-03 | Portas | Validar disponibilidade das portas `8000`, `9080`, `4300`, `4301` e `4302`. | Nenhum conflito critico de porta para Core e Edge. |  | Pendente |
-| TEC-04 | Workspace | Clonar o workspace completo com `git clone --recurse-submodules` ou inicializar os submodulos. | Repositorio principal e submodulos disponiveis localmente. |  | Pendente |
-| TEC-05 | Estrutura | Confirmar existencia de `VEREDAS-Core`, `VEREDAS-Edge`, `docs` e `scripts`. | Estrutura minima do workspace presente. |  | Pendente |
+| TEC-03 | Portas | Validar disponibilidade das portas da frente a implantar: central (`8000` e PWAs) e, somente se houver Edge, `9080` e `4302`. | Nenhum conflito critico de porta na frente implantada. |  | Pendente |
+| TEC-04 | Workspace | Clonar os repositorios da frente a implantar; usar `--recurse-submodules` apenas para desenvolvimento ou validacao integrada. | Repositorios necessarios disponiveis, sem exigir checkout do Edge para o produto central. |  | Pendente |
+| TEC-05 | Estrutura | Confirmar existencia de `VEREDAS-Core` e `VEREDAS-PWA` para a frente central; `VEREDAS-Edge` apenas para a frente embarcada ou cenario integrado. | Estrutura minima da frente implantada presente. |  | Pendente |
 
 ## Matriz de subida das stacks
 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
-| TEC-06 | Root Makefile | Executar `make up-all` na raiz `/mnt/c/VEREDAS`. | Stacks Core e Edge iniciadas sem erro fatal de compose. |  | Pendente |
-| TEC-07 | Status geral | Executar `make status-all`. | Containers das duas stacks listados com estado coerente. |  | Pendente |
-| TEC-08 | Logs gerais | Executar `make logs-all` e revisar erros criticos. | Sem erro bloqueante imediato em Core ou Edge. |  | Pendente |
+| TEC-06 | Subida central | Subir Core e PWA pelos respectivos Makefiles, sem Edge; `make up-all` na raiz apenas para cenario integrado opcional. | Produto central iniciado sem erro fatal de compose e sem dependencia do Edge. |  | Pendente |
+| TEC-07 | Status da frente implantada | Executar o status das stacks da frente implantada; `make status-all` apenas para cenario integrado opcional. | Containers da frente implantada listados com estado coerente; produto central validavel sem Edge. |  | Pendente |
+| TEC-08 | Logs da frente implantada | Revisar os logs das stacks da frente implantada; `make logs-all` apenas para cenario integrado opcional. | Sem erro bloqueante imediato na frente implantada. |  | Pendente |
 | TEC-09 | Core | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Core status`. | Servicos principais do Core visiveis na stack `veredas-core`. |  | Pendente |
-| TEC-10 | Edge | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge status`. | Servicos principais do Edge visiveis na stack `veredas-edge`. |  | Pendente |
+| TEC-10 | Edge (embarcado/integrado) | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge status` somente quando o Edge fizer parte da implantacao. | Servicos principais do Edge visiveis na stack `veredas-edge`; item nao aplicavel a instalacao central. |  | Pendente |
 
 ## Smoke test de infraestrutura
 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
 | TEC-11 | Core health | Abrir `http://localhost:8000/health`. | Core responde com health positivo. |  | Pendente |
-| TEC-12 | Edge health | Abrir `http://localhost:9080/health`. | Local API do Edge responde com health positivo. |  | Pendente |
+| TEC-12 | Edge health (embarcado/integrado) | Abrir `http://localhost:9080/health` somente quando o Edge fizer parte da implantacao. | Local API do Edge responde com health positivo; item nao aplicavel a instalacao central. |  | Pendente |
 | TEC-13 | Login Core | Abrir `http://localhost:8000/pt_BR/login`. | Tela de login do Core renderiza sem erro de frontend ou backend. |  | Pendente |
-| TEC-14 | Portal Edge | Abrir `http://localhost:4300`, `http://localhost:4301` e `http://localhost:4302`. | PWAs e edge admin carregam sem indisponibilidade imediata. |  | Pendente |
+| TEC-14 | Portais centrais e edge-admin | Abrir as PWAs centrais nas portas configuradas (`4402` e `4403` no ambiente local) e, somente na frente embarcada ou integrada, o edge-admin em `http://localhost:4302`. | PWAs centrais carregam sem Edge; edge-admin carrega sem indisponibilidade imediata quando aplicavel. |  | Pendente |
 | TEC-15 | Core stack | Confirmar disponibilidade basica de `core-web`, `db`, `redis`, `mqtt` e demais servicos necessarios. | Servicos centrais do Core ativos ou saudaveis. |  | Pendente |
-| TEC-16 | Edge stack | Confirmar disponibilidade basica de `local-api`, PWAs e MQTT local. | Servicos centrais do Edge ativos ou acessiveis. |  | Pendente |
+| TEC-16 | Edge stack (embarcado/integrado) | Confirmar disponibilidade basica de `local-api`, edge-admin e MQTT local. | Servicos do Edge ativos ou acessiveis; item nao aplicavel a instalacao central. |  | Pendente |
 
 ## Smoke test tecnico do Core
 
@@ -65,8 +65,8 @@ Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
 | TEC-25 | Core indisponivel | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Core logs` e `make -C /mnt/c/VEREDAS/VEREDAS-Core up-core-web`. | Core recuperado ou falha isolada com log documentado. |  | Pendente |
-| TEC-26 | Edge indisponivel | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge logs` e subir o servico afetado. | Edge recuperado ou falha isolada com log documentado. |  | Pendente |
-| TEC-27 | Revalidacao | Repetir os checks de `health` e abertura das URLs principais. | Ambiente volta ao estado minimo aceitavel de implantacao. |  | Pendente |
+| TEC-26 | Edge indisponivel | Confirmar que o produto central segue operante sem Edge; se a frente embarcada estiver implantada, executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge logs` e subir o servico afetado. | Central preservado; Edge recuperado ou falha isolada com log documentado. |  | Pendente |
+| TEC-27 | Revalidacao | Repetir os checks de `health` e abertura das URLs principais da frente implantada; na frente central, confirmar operacao sem Edge. | Ambiente volta ao estado minimo aceitavel de implantacao. |  | Pendente |
 
 ## Encerramento e entrega
 
