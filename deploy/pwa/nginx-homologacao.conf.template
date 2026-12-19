@@ -1,0 +1,42 @@
+# Template de proxy reverso HTTPS para publicar as 6 PWAs do VEREDAS no iContainer.
+# Substitua <DOMINIO_BASE> pelo domínio HTTPS do ambiente (ex.: homolog.municipio.gov.br).
+# Cada upstream aponta exclusivamente para o loopback local definido em deploy/pwa/compose.yaml.
+
+# 127.0.0.1:18400 -> Portal / Hub PWA       (https://portal.<DOMINIO_BASE>)
+# 127.0.0.1:18401 -> Portal do Aluno        (https://aluno.<DOMINIO_BASE>)
+# 127.0.0.1:18402 -> PWA Motorista          (https://motorista.<DOMINIO_BASE>)
+# 127.0.0.1:18403 -> PWA Supervisor         (https://supervisor.<DOMINIO_BASE>)
+# 127.0.0.1:18404 -> PWA Paciente           (https://paciente.<DOMINIO_BASE>)
+# 127.0.0.1:18405 -> Portal do Gestor       (https://gestor.<DOMINIO_BASE>)
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name motorista.<DOMINIO_BASE>;
+
+    # ssl_certificate /etc/letsencrypt/live/motorista.<DOMINIO_BASE>/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/motorista.<DOMINIO_BASE>/privkey.pem;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:18402;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Repetir o bloco acima para:
+# - portal.<DOMINIO_BASE>     -> http://127.0.0.1:18400
+# - aluno.<DOMINIO_BASE>      -> http://127.0.0.1:18401
+# - supervisor.<DOMINIO_BASE> -> http://127.0.0.1:18403
+# - paciente.<DOMINIO_BASE>   -> http://127.0.0.1:18404
+# - gestor.<DOMINIO_BASE>     -> http://127.0.0.1:18405
