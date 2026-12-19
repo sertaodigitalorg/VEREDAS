@@ -1,14 +1,25 @@
 # Primeira publicação do Core
 
-Este perfil entrega o Core e o painel administrativo com PostgreSQL privado. A VM usa o Nginx no host para HTTPS. Edge e PWAs têm ciclos de publicação próprios. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada.
+Este perfil entrega a plataforma central — Core e painel administrativo com PostgreSQL privado — sem dependência operacional do VEREDAS-Edge. A VM usa o Nginx no host para HTTPS. As PWAs pertencem à frente central e possuem ciclo próprio de publicação; o Edge é a plataforma embarcada, com build, instalação, homologação, versionamento e distribuição independentes. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada. Veja a [VEREDAS-HUB-ADR-0003](../../docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](../../docs/tdg-04-registro-separacao-edge.md).
 
 O Compose recebe imagens e segredos por arquivo externo. O servidor PHP roda com `APP_ENV=prod`. O processo web inicia o Apache. A criação do esquema e do primeiro usuário são operações explícitas.
+
+Para uma candidata que inclua o Hub configurável da [issue #82](https://github.com/sertaodigitalorg/VEREDAS/issues/82), configure os quatro destinos públicos no arquivo externo, sem alterar templates:
+
+```dotenv
+PUBLIC_PWA_STUDENT_URL=/canais/aluno/
+PUBLIC_PWA_DRIVER_URL=https://motorista.example.org/
+PUBLIC_PWA_SUPERVISOR_URL=https://supervisor.example.org/
+PUBLIC_PWA_MANAGER_URL=https://gestor.example.org/portal/
+```
+
+Os endereços são sintéticos; substitua-os pela topologia aprovada. Use caminho absoluto na mesma origem ou URL HTTPS público para outra origem. O perfil remoto fixa `PUBLIC_PWA_ALLOW_LOCAL=0`; um destino ausente ou inválido deixa o cartão indisponível. Preserve essas variáveis na configuração anterior para retorno e recrie o Core conforme o procedimento autorizado ao alterá-las. A disponibilidade do Hub depende da integração e publicação da candidata; este texto não comprova sua implantação.
 
 **Revisão validada localmente.** O Core `bb106e5c` incorpora a atualização de dependências e os ajustes funcionais testados em `c87bc7f1`. A auditoria do Composer em 5 de dezembro de 2026 retornou zero avisos e a suíte passou com 89 testes e 519 asserções em PostgreSQL sintético. A publicação na VM e o aceite funcional seguem o roteiro abaixo. [Correções do Core](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/5)
 
 ## Preparar a versão candidata
 
-No checkout da revisão revisada da `main`, confira `git status --short --branch` e `git submodule status`. Os submódulos devem corresponder aos ponteiros da revisão. Rode como o operador inicialmente conectado por SSH. Use BuildKit com o plugin Buildx para aplicar a lista de exclusões em `Dockerfile.dockerignore`.
+No checkout da revisão revisada da `main`, confira `git status --short --branch` e `git submodule status`. Os submódulos devem corresponder aos ponteiros da revisão. Se o clone tiver sido feito sem submódulos, inicialize somente o Core com `git submodule update --init VEREDAS-Core`. O gitlink do `VEREDAS-Edge`, enquanto existir no Hub, é referência de compatibilidade e desenvolvimento, não requisito de build ou execução deste perfil; sua eventual remoção exige decisão e migração próprias. Rode como o operador inicialmente conectado por SSH. Use BuildKit com o plugin Buildx para aplicar a lista de exclusões em `Dockerfile.dockerignore`.
 
 ```bash
 cd "$HOME/veredas"

@@ -1,0 +1,2 @@
+deploy/core/migrations/20261210-homologacao-portal-gestor.sql text eol=lf
+deploy/core/tests/test-migracao-homologacao.sh text eol=lf

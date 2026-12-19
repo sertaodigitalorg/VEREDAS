@@ -34,6 +34,9 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Validar configuração pública do Hub
+        run: bash deploy/core/tests/test-configuracao-hub.sh
+
       - name: Construir imagem da revisão
         run: docker build -f deploy/core/Dockerfile -t "$CORE_IMAGE" .
 

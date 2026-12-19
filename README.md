@@ -1,19 +1,20 @@
 # VEREDAS Workspace
 
-Workspace operacional do VEREDAS com tres stacks Docker independentes rodando no WSL:
+Workspace operacional do VEREDAS, organizado em duas frentes complementares e com governanca compartilhada:
 
-- `VEREDAS-Core`: Core central com Symfony, Angular admin, PostgreSQL, Redis, MQTT e pgAdmin;
-- `VEREDAS-Edge`: Edge embarcado com `local-api`, MQTT e SQLite embarcado;
-- `VEREDAS-PWA`: repositorio Angular dedicado ao hub e PWAs independentes (aluno, motorista, monitor, paciente) com resolucao `edge-first` e fallback no Core web.
+- Plataforma central: `VEREDAS` como Hub, `VEREDAS-Core` com Symfony, Angular admin, PostgreSQL, Redis, MQTT e pgAdmin, e `VEREDAS-PWA` com os canais web/PWA independentes. O produto central deve poder ser instalado e executado sem o Edge.
+- Plataforma embarcada: `VEREDAS-Edge`, com `local-api`, MQTT, SQLite embarcado, operacao offline e sincronizacao por APIs, protocolos e contratos versionados. O Edge possui build, instalacao, homologacao, versionamento e distribuicao proprios.
+
+A resolucao `edge-first` do PWA e opcional e deve manter fallback no Core web quando nao houver Edge disponivel.
 
 ## Modelo de repositorios
 
 O workspace passa a trabalhar com quatro repositorios relacionados:
 
-- `VEREDAS`: repositorio principal de desenvolvimento integrado, documentacao compartilhada, scripts e ponteiros para os submodulos;
+- `VEREDAS`: Hub de governanca, documentacao transversal, contratos, composicao compativel e CI/CD do produto central;
 - `VEREDAS-Core`: repositorio independente do Core, clonavel sozinho para servidor, API e administracao central;
-- `VEREDAS-Edge`: repositorio independente do Edge, clonavel sozinho para dispositivo embarcado e testes offline;
-- `VEREDAS-PWA`: repositorio independente do frontend Angular/PWA, em `https://github.com/sertaodigitalorg/VEREDAS-PWA.git`.
+- `VEREDAS-PWA`: repositorio independente do frontend Angular/PWA central, em `https://github.com/sertaodigitalorg/VEREDAS-PWA.git`;
+- `VEREDAS-Edge`: repositorio independente da plataforma embarcada, clonavel sozinho para dispositivo embarcado, operacao offline e testes de hardware.
 
 O vinculo recomendado entre eles e por `git submodule`, nao por fork.
 
@@ -37,7 +38,7 @@ O vinculo recomendado entre eles e por `git submodule`, nao por fork.
 - evolucoes proprias do Core devem ser commitadas e publicadas em `VEREDAS-Core`;
 - evolucoes proprias do Edge devem ser commitadas e publicadas em `VEREDAS-Edge`;
 - evolucoes proprias do PWA devem ser commitadas e publicadas em `VEREDAS-PWA`;
-- o repositorio `VEREDAS` versiona o ponteiro exato de cada submodulo, alem de scripts e documentacao compartilhada.
+- o repositorio `VEREDAS` registra a composicao compativel dos componentes, alem de scripts e documentacao compartilhada. Os gitlinks atuais sao referencia de compatibilidade e desenvolvimento, nao dependencia operacional obrigatoria do produto central em relacao ao Edge; qualquer remocao futura exige decisao e migracao proprias.
 
 ## Documentacao
 
@@ -45,6 +46,7 @@ O vinculo recomendado entre eles e por `git submodule`, nao por fork.
 - arquitetura integrada do workspace: [docs/arquitetura-geral.md](docs/arquitetura-geral.md)
 - operacao integrada das stacks: [docs/operacao.md](docs/operacao.md)
 - manual do usuario geral: [docs/manual-usuario.md](docs/manual-usuario.md)
+- papéis, escopos e backlog do portal do cidadão: [docs/papeis-escopos-portal-cidadao.md](docs/papeis-escopos-portal-cidadao.md)
 - manual do operador funcional: [docs/manual-operador-funcional.md](docs/manual-operador-funcional.md)
 - manual de suporte tecnico: [docs/manual-suporte-tecnico.md](docs/manual-suporte-tecnico.md)
 - matriz de implantacao tecnica: [docs/matriz-implantacao-tecnica.md](docs/matriz-implantacao-tecnica.md)
@@ -53,7 +55,7 @@ O vinculo recomendado entre eles e por `git submodule`, nao por fork.
 - Core: [VEREDAS-Core/docs/README.md](https://github.com/sertaodigitalorg/VEREDAS-Core/blob/main/docs/README.md)
 - Edge: [VEREDAS-Edge/docs/README.md](https://github.com/sertaodigitalorg/VEREDAS-Edge/blob/main/docs/README.md)
 
-Esta documentacao compartilhada cobre o que vale para o ecossistema como um todo: arquitetura integrada, operacao das duas stacks, manual do usuario em nivel de plataforma e cenarios de teste que atravessam Core e Edge.
+Esta documentacao compartilhada cobre o que vale para o ecossistema como um todo: arquitetura das plataformas central e embarcada, operacao independente de cada frente, manual do usuario em nivel de plataforma e cenarios integrados opcionais entre Core, PWA e Edge. A decisao esta registrada em [docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md](docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o inventario em [docs/tdg-04-registro-separacao-edge.md](docs/tdg-04-registro-separacao-edge.md).
 
 ## Operacao padronizada
 
@@ -75,7 +77,8 @@ O fluxo padrao passa sempre pelo WSL com Docker. Os `docker compose` das tres st
 
 Na raiz do workspace:
 
-- `make up-all`: sobe Core, Edge e VEREDAS-PWA;
+- `make up-all`: sobe Core, Edge e VEREDAS-PWA para desenvolvimento ou validacao integrada opcional;
+- para operar somente o produto central, suba as stacks `VEREDAS-Core` e `VEREDAS-PWA` individualmente, sem exigir o Edge;
 - `make down-all`: derruba VEREDAS-PWA, Edge e Core;
 - `make status-all`: mostra o estado das tres stacks;
 - `make logs-all`: mostra logs das tres stacks;

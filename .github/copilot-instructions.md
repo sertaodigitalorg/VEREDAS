@@ -39,6 +39,12 @@ Antes de aprovar um PR para `community`, confirme que a descrição tem uma linh
 
 Veja o registro por etapa em [Governança de publicação](../docs/governanca-publicacao.md).
 
+## Alinhamento e distribuição
+
+- Na promoção do workspace, confira os commits fixados de Core, Edge e PWA contra as respectivas branches `community`, `integration` ou `main`; registre a composição aprovada antes de avançar.
+- A homologação da Sertão Digital permanece vinculada à `integration` oficial. A `main` oficial é a origem da versão aprovada; o CI/CD de cada prefeitura, com credenciais e aprovação próprios, é independente.
+- Preserve as regras de origem das promoções e não interprete o alinhamento de gitlinks como autorização para alterá-las ou publicar em um ambiente municipal.
+
 ## SDKA bootstrap
 
 Read and apply [AGENTS.md](../AGENTS.md) before work; preserve the local operational rules above. Resolve product Skill activation through the SDKA index.

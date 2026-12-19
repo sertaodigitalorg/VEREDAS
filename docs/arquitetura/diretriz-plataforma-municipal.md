@@ -17,11 +17,22 @@ VEREDAS é uma plataforma open source, modular e interoperável de **gestão, pl
 10. **Inteligência e transparência:** mapas, métricas, alertas, manutenção preditiva quando comprovável, fiscalização, relatórios e dados públicos devidamente anonimizados.
 
 ## Arquitetura de referência
-- `VEREDAS`: workspace, decisões transversais, documentação técnica compartilhada e submódulos.
+Conforme a decisão institucional de 16/12/2026, registrada na [VEREDAS-HUB-ADR-0003](adr-0003-separacao-operacional-veredas-edge.md) e no [registro TDG-04](../tdg-04-registro-separacao-edge.md), o ecossistema possui duas frentes complementares com governança compartilhada.
+
+Plataforma central:
+
+- `VEREDAS`: Hub de governança, decisões transversais, documentação técnica compartilhada, contratos, composição compatível e CI/CD do produto central.
 - `VEREDAS-Core`: Symfony/API, PostgreSQL, Redis, MQTT, governança e cadastros mestres; considerar PostGIS mediante ADR.
-- `VEREDAS-Edge`: API local Node.js, SQLite, MQTT, armazenamento de eventos e operação offline-first.
-- `VEREDAS-PWA`: Angular para portais e atores operacionais (motorista, monitor, aluno/família, paciente e demais perfis conforme evolução).
-- Integrações via adaptadores versionados e contratos verificáveis. Não criar novos repositórios por domínio sem ADR fundamentada.
+- `VEREDAS-PWA`: Angular para portais e atores operacionais (motorista, monitor, aluno/família, paciente e demais perfis conforme evolução), com fallback central e consumo opcional de contexto embarcado.
+- O produto central deve poder ser instalado e executado sem o Edge; a ausência de hardware embarcado não deve impedir funcionalidades centrais.
+
+Plataforma embarcada:
+
+- `VEREDAS-Edge`: API local Node.js, SQLite, MQTT, armazenamento de eventos, operação offline-first, gateways, firmware, RFID, NFC, GPS e sensores, com build, instalação, homologação, versionamento, CI/CD e distribuição independentes.
+- O Edge não é dependência operacional obrigatória do Hub, do Core ou do PWA. O Hub pode registrar versões compatíveis do Edge sem exigir sua execução local.
+- Atualizações OTA não são obrigatórias no MVP embarcado; hardware físico exige matriz de homologação por dispositivo e arquitetura.
+
+- Integrações entre as frentes via APIs, protocolos, adaptadores e contratos versionados e verificáveis. Testes de contrato podem usar simuladores, mocks e fixtures. Não criar novos repositórios por domínio sem ADR fundamentada.
 - Cadastro mestre único para veículo e operador, com vínculos temporais de alocação e regras por domínio; evitar duplicidade, acoplamento e cruzamento indevido de dados sensíveis.
 
 ## Operação offline, identidade e monitoramento
