@@ -10,6 +10,7 @@ Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de 
 2. Preencha `Evidencia` com comando executado, print, URL, log, usuario criado ou observacao objetiva.
 3. Preencha `Status` com `Pendente`, `Aprovado`, `Aprovado com ressalvas` ou `Falhou`.
 4. Se um item falhar, registre a acao corretiva antes de seguir.
+5. Execute os comandos relativos a partir da raiz do checkout.
 
 ## Matriz de implantacao do zero
 
@@ -25,11 +26,11 @@ Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de 
 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
-| TEC-06 | Root Makefile | Executar `make up-all` na raiz `/mnt/c/VEREDAS`. | Stacks Core e Edge iniciadas sem erro fatal de compose. |  | Pendente |
+| TEC-06 | Root Makefile | Executar `make up-all` na raiz do checkout. | Stacks Core, Edge e PWA iniciadas sem erro fatal de compose. |  | Pendente |
 | TEC-07 | Status geral | Executar `make status-all`. | Containers das duas stacks listados com estado coerente. |  | Pendente |
 | TEC-08 | Logs gerais | Executar `make logs-all` e revisar erros criticos. | Sem erro bloqueante imediato em Core ou Edge. |  | Pendente |
-| TEC-09 | Core | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Core status`. | Servicos principais do Core visiveis na stack `veredas-core`. |  | Pendente |
-| TEC-10 | Edge | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge status`. | Servicos principais do Edge visiveis na stack `veredas-edge`. |  | Pendente |
+| TEC-09 | Core | Executar `make -C VEREDAS-Core status`. | Servicos principais do Core visiveis na stack `veredas-core`. |  | Pendente |
+| TEC-10 | Edge | Executar `make -C VEREDAS-Edge status`. | Servicos principais do Edge visiveis na stack `veredas-edge`. |  | Pendente |
 
 ## Smoke test de infraestrutura
 
@@ -47,9 +48,9 @@ Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
 | TEC-17 | Usuario demo | Validar login com `jane_admin / kitten`. | Acesso administrativo inicial confirmado. |  | Pendente |
-| TEC-18 | Fixtures | Se necessario, executar `make -C /mnt/c/VEREDAS/VEREDAS-Core fixtures-load`. | Dados demo disponiveis para bootstrap funcional. |  | Pendente |
-| TEC-19 | Schema | Se necessario, executar `make -C /mnt/c/VEREDAS/VEREDAS-Core schema-update`. | Banco do Core alinhado ao schema atual. |  | Pendente |
-| TEC-20 | Cache | Se necessario, executar `make -C /mnt/c/VEREDAS/VEREDAS-Core cache-clear`. | Cache Symfony renovado sem erro. |  | Pendente |
+| TEC-18 | Fixtures | Se necessario, executar `make -C VEREDAS-Core fixtures-load`. | Dados demo disponiveis para bootstrap funcional. |  | Pendente |
+| TEC-19 | Schema | Se necessario, executar `make -C VEREDAS-Core schema-update`. | Banco do Core alinhado ao schema atual. |  | Pendente |
+| TEC-20 | Cache | Se necessario, executar `make -C VEREDAS-Core cache-clear`. | Cache Symfony renovado sem erro. |  | Pendente |
 | TEC-21 | Hubs | Abrir `/pt_BR/admin/education`, `/pt_BR/admin/health` e `/pt_BR/admin/base-operacional`. | Hubs administrativos carregam sem erro 403, 404 ou 500. |  | Pendente |
 
 ## Gestao tecnica de usuarios
@@ -64,8 +65,8 @@ Padronizar a implantacao tecnica do workspace VEREDAS e o smoke test inicial de 
 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
-| TEC-25 | Core indisponivel | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Core logs` e `make -C /mnt/c/VEREDAS/VEREDAS-Core up-core-web`. | Core recuperado ou falha isolada com log documentado. |  | Pendente |
-| TEC-26 | Edge indisponivel | Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge logs` e subir o servico afetado. | Edge recuperado ou falha isolada com log documentado. |  | Pendente |
+| TEC-25 | Core indisponivel | Executar `make -C VEREDAS-Core logs` e `make -C VEREDAS-Core up-core-web`. | Core recuperado ou falha isolada com log documentado. |  | Pendente |
+| TEC-26 | Edge indisponivel | Executar `make -C VEREDAS-Edge logs` e subir o servico afetado. | Edge recuperado ou falha isolada com log documentado. |  | Pendente |
 | TEC-27 | Revalidacao | Repetir os checks de `health` e abertura das URLs principais. | Ambiente volta ao estado minimo aceitavel de implantacao. |  | Pendente |
 
 ## Encerramento e entrega

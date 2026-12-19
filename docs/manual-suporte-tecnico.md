@@ -50,7 +50,7 @@ git submodule update --init --recursive
 
 ## Subida padrão das stacks
 
-No WSL, a partir de `/mnt/c/VEREDAS`:
+No WSL, a partir da raiz do checkout:
 
 ```bash
 make up-all
@@ -166,17 +166,17 @@ O Core sobe com:
 
 ### Criar usuários definitivos
 
-No Core, criar um novo administrador:
+Partindo da raiz do checkout, no Core, criar um novo administrador:
 
 ```bash
-cd /mnt/c/VEREDAS/VEREDAS-Core
+cd VEREDAS-Core
 docker compose exec core-web php bin/console app:add-user operador_core SenhaSegura123 operador@prefeitura.gov.br "Operador Core" --admin
 ```
 
 Criar usuário comum:
 
 ```bash
-cd /mnt/c/VEREDAS/VEREDAS-Core
+cd VEREDAS-Core
 docker compose exec core-web php bin/console app:add-user usuario_base SenhaSegura123 usuario@prefeitura.gov.br "Usuario Base"
 ```
 
@@ -191,36 +191,38 @@ Antes de entregar o ambiente ao operador:
 
 ## Troubleshooting inicial
 
+Execute os exemplos abaixo a partir da raiz do checkout.
+
 ### Core não responde
 
-1. Executar `make -C /mnt/c/VEREDAS/VEREDAS-Core status`
-2. Executar `make -C /mnt/c/VEREDAS/VEREDAS-Core logs`
-3. Recriar o `core-web` com `make -C /mnt/c/VEREDAS/VEREDAS-Core up-core-web`
+1. Executar `make -C VEREDAS-Core status`
+2. Executar `make -C VEREDAS-Core logs`
+3. Recriar o `core-web` com `make -C VEREDAS-Core up-core-web`
 
 ### Edge não responde
 
-1. Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge status`
-2. Executar `make -C /mnt/c/VEREDAS/VEREDAS-Edge logs`
+1. Executar `make -C VEREDAS-Edge status`
+2. Executar `make -C VEREDAS-Edge logs`
 3. Subir o serviço afetado com o alvo específico do Makefile.
 
 ### Falta de dados demo no Core
 
 ```bash
-cd /mnt/c/VEREDAS/VEREDAS-Core
+cd VEREDAS-Core
 make fixtures-load
 ```
 
 ### Alteração de entidade ou schema desatualizado
 
 ```bash
-cd /mnt/c/VEREDAS/VEREDAS-Core
+cd VEREDAS-Core
 make schema-update
 ```
 
 ### Cache Symfony desatualizado
 
 ```bash
-cd /mnt/c/VEREDAS/VEREDAS-Core
+cd VEREDAS-Core
 make cache-clear
 ```
 

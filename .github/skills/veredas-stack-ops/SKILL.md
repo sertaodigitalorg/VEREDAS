@@ -27,7 +27,7 @@ This skill inherits the common workspace standards from `.github/copilot-instruc
 
 1. Decide whether the task is Core-only, Edge-only, PWA-only, or cross-stack.
 2. Use `make up-all`, `make down-all`, `make status`, `make logs`, or the specific `up-*` / `down-*` targets.
-3. For multiple stacks together, use `make -C /mnt/c/VEREDAS up-all` inside WSL or the wrapper script.
+3. For multiple stacks together, use `make up-all` from the workspace checkout inside WSL or the wrapper script. Confirm the target environment and authorization before starting, stopping, or restarting services.
 4. Validate with targeted service status and health checks before broader log review.
 
 ## Notes

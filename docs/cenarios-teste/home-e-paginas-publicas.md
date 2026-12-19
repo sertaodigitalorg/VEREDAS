@@ -14,8 +14,8 @@ Validar que a Home publica e as paginas publicas relacionadas estao navegaveis, 
 
 ## Pre-requisitos (WSL)
 
-1. Subir stack Core:
-   - `cd /mnt/c/VEREDAS/VEREDAS-Core`
+1. Subir stack Core no WSL, a partir da raiz do checkout:
+   - `cd VEREDAS-Core`
    - `make up-all`
 2. Confirmar health:
    - `http://localhost:8000/health`
