@@ -27,7 +27,7 @@ Após publicação autorizada, verifique em HTTPS os quatro cartões, seus desti
 
 ## Inicializar e habilitar a publicação
 
-O primeiro push em `integration` gera o artefato `core-<commit>` após a validação. Baixe `core.tar.gz` desse artefato para a VPS e compare a tag e o ID da imagem carregada com o CI. Como operador autorizado, inicie o banco dedicado com o digest configurado no arquivo de ambiente.
+O primeiro push em `integration` gera o artefato `core-<commit>-attempt-<n>` após a validação. Baixe `core.tar.gz` desse artefato para a VPS e compare a tag e o ID da imagem carregada com o CI. Como operador autorizado, inicie o banco dedicado com o digest configurado no arquivo de ambiente.
 
 ```bash
 release=COMMIT_COMPLETO_DO_ARTEFATO
@@ -47,11 +47,11 @@ veredas_hom exec -T db psql -U veredas -d veredas -tAc \
   "SELECT count(*) FROM pg_tables WHERE schemaname = 'public';"
 ```
 
-Com a contagem `0`, inicialize o esquema e crie um administrador de teste pelo comando interativo.
+Com a contagem `0`, inicialize o esquema pelas migrations versionadas (nunca por `doctrine:schema:create`, que deixaria o banco sem registro) e crie um administrador de teste pelo comando interativo.
 
 ```bash
 veredas_hom run --rm --no-deps --user www-data -T core-web \
-  php bin/console doctrine:schema:create --no-interaction
+  php bin/console doctrine:migrations:migrate --no-interaction
 veredas_hom run --rm --no-deps --user www-data core-web \
   php bin/console app:add-user --admin
 ```
@@ -62,12 +62,12 @@ Com o proxy, o banco e o SSH preparados, defina `VEREDAS_HOMOLOGACAO_ENABLED=tru
 
 ## Operação
 
-O deploy verifica o ID da imagem e o esquema do banco antes da troca. As publicações são serializadas no GitHub e na VPS. Se a candidata falhar na ativação ou no teste HTTPS, o script tenta voltar à imagem anterior e sinaliza falha ao GitHub Actions. Atualizações de esquema ficam a cargo do operador em procedimento revisado.
+No contrato CD-05.1 (v2), o canal restrito recebe candidata, image ID, checksum do pacote e SHA-256 esperado do script instalado. Script divergente ou checksum divergente falham antes do carregamento. O deploy confere o image ID, bloqueia banco existente sem registro de migrations, executa as migrations da imagem candidata no banco de homologação, registra as versões, valida o schema, ativa a candidata, confere a imagem do container em execução e exige `/health` e login HTTP 200, emitindo um único recibo JSON em stdout. As publicações são serializadas no GitHub e na VPS. Se a candidata falhar na ativação ou no teste HTTPS, o script tenta voltar à imagem anterior e sinaliza falha, sem recibo nem manifesto. A atualização da cópia instalada e a eventual adoção da baseline de um banco sem registro são procedimentos autorizados do operador, anteriores à primeira publicação v2; não são automáticas.
 
 ### Limites da publicação e do retorno atuais
 
 - O CI constrói a candidata e testa um esquema criado em PostgreSQL descartável; isso não testa a atualização de um banco existente. Em `integration`, com `VEREDAS_HOMOLOGACAO_ENABLED=true`, um push pode publicar a imagem validada. Alterar a variável, por si só, não inicia um deploy. A primeira publicação automática após sua reativação ainda precisa ser acompanhada de ponta a ponta.
-- Antes da troca, o script valida o esquema existente. Se falhar, a publicação é interrompida sem executar migração nem trocar o Core.
+- Banco vazio ou com migrations registradas recebe as migrations pendentes antes da troca, com `all_or_nothing`. Banco existente sem registro é bloqueado para adoção comprovada da baseline. Falha de migration ou de schema interrompe a publicação sem trocar o Core, mas não substitui backup prévio em janela de risco.
 - Se a ativação ou o teste HTTPS falhar após a tentativa de troca, o script **tenta** reativar a imagem anterior; se não houver imagem anterior identificada, para o Core. A tentativa pode falhar, não restaura o banco nem escolhe automaticamente a imagem de retorno derivada preparada para a publicação #63. Não presuma que a imagem anterior seja compatível com um esquema migrado.
 - A restauração do backup no banco ativo **não é automática**. O backup da publicação #63 foi validado isoladamente antes da migração, mas é anterior às escritas posteriores; restaurá-lo descartaria essas alterações. Para outra janela, crie e valide um backup novo e coordenado com os arquivos de checklists. A cópia externa ficou para a rotina futura e não foi verificada nessa publicação.
 
@@ -79,9 +79,9 @@ A comparação abaixo usa os arquivos das branches `dev`, `hml` e `main` do Obse
 - O [migrate-production-guard.sh](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/scripts/cd/migrate-production-guard.sh) verifica o estado das migrations Doctrine, bloqueia estados não reconhecidos e condiciona sua execução ao sucesso do backup e do teste isolado. O [deploy-production.sh](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/scripts/cd/deploy-production.sh) registra uma transação e verifica compatibilidade do banco antes de tentar voltar às imagens antigas; também está identificado como protótipo sujeito a testes e revisão.
 - O [ADR de homologação do Mandacaru](https://github.com/sertaodigitalorg/ObservatorioMandacaru/blob/74bbb2f74313df1db820da65d131b2417a9b9783/docs/adr/ADR-010-ambiente-homologacao-hml.md) descreve um ambiente e um procedimento próprios, propostos para revisão. Não transfira scripts, credenciais, containers, versões de PostgreSQL ou permissões do Mandacaru diretamente para o VEREDAS.
 
-### Proposta para migrações automatizadas — não implementada
+### Endurecimento futuro de backup e recuperação — não implementado
 
-Uma mudança futura deve passar por revisão técnica e testes antes de ativação. Enquanto isso, o deploy permanece com o comportamento descrito acima.
+O CD-05.1 implementa migrations, checksum, identidade do script e recibo, mas não automatiza backup, restauração isolada nem recuperação do banco ativo. Esses itens exigem revisão técnica, testes e autorização próprios.
 
 Para a futura automação da homologação, a política escolhida é bloquear a operação em caso de falha e solicitar autorização específica para qualquer restauração do banco ativo; não restaurá-lo automaticamente.
 

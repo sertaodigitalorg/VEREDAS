@@ -47,15 +47,28 @@ checks desnecessária.
 
 ## Manifesto CD-05
 
-Após o envio bem-sucedido pelo canal SSH restrito, o job
-`Publicar no iContainer` gera `homologacao-manifesto.json` e o publica
-como artefato nativo `homologacao-manifesto-<candidate_sha>-attempt-<n>`
-do próprio run de homologação. Campos: `schema_version`, `repository`,
-`candidate_sha`, `candidate_tree`, `component_refs`,
-`workflow_run_id`, `run_attempt`, `artifact_identity_type`,
-`artifact_identity`, `package_sha256`, `build_result`,
-`deployment_result`, `migrations_result`, `healthcheck_result` e
-`generated_at`. Não contém segredos.
+No contrato CD-05.1, o job recalcula o SHA-256 do `core.tar.gz` baixado
+e envia pelo canal SSH restrito candidata, image ID, `package_sha256` e
+o SHA-256 esperado de `deploy/core/publicar-homologacao.sh`. Uma cópia
+instalada divergente falha antes de carregar a imagem ou alterar o
+ambiente. O script confere o checksum do pacote recebido antes do
+`docker load`, confere o image ID, bloqueia banco existente sem registro
+de migrations, executa `doctrine:migrations:migrate` no banco de
+homologação, registra as versões de `doctrine_migration_versions`,
+valida o schema, ativa a candidata, confere que o container em execução
+usa o image ID esperado e exige `/health` e login HTTP 200. Somente
+então emite, em stdout, um único recibo JSON; logs operacionais vão para
+stderr. O workflow valida campos, candidata, imagem, pacote, script,
+versões e resultados do recibo antes de gerar o manifesto.
+
+Após o recibo válido, o job `Publicar no iContainer` gera
+`homologacao-manifesto.json` (schema v2) e o publica como artefato nativo
+`homologacao-manifesto-<candidate_sha>-attempt-<n>` do próprio run.
+Além de candidata, árvore, gitlinks, run, tentativa, imagem e pacote, o
+manifesto registra `deployment_contract_version`,
+`deployment_script_sha256`, `migration_versions` e os resultados
+derivados do recibo, incluindo `login_result`. Manifestos v1, sem essa
+evidência, são rejeitados pelo gate. Não contém segredos.
 
 Identidades distintas não são confundidas:
 
@@ -68,7 +81,8 @@ Identidades distintas não são confundidas:
 - o digest do artefato GitHub é o digest do zip do artefato e é usado
   para conferir a integridade do manifesto baixado.
 
-O gate exige também o artefato `core-<candidate_sha>` do mesmo run, não
+O gate exige também o artefato `core-<candidate_sha>-attempt-<n>` da
+mesma tentativa do run, não
 expirado. A retenção atual desse artefato é de 7 dias e a do manifesto é
 de 90 dias (limite do GitHub Free público); expirada qualquer evidência
 exigida, o gate reprova e uma nova homologação é necessária. Não há
@@ -82,10 +96,15 @@ reconstruída não é considerada automaticamente equivalente à homologada.
 ## Dependências e adoção progressiva
 
 Ordem recomendada: PR A (CD-01/CD-02), PR B (CD-03) e depois PR C
-(CD-04/CD-05). O manifesto só deve declarar `migrations_result: success`
-depois que a guarda Doctrine e a execução real de migrations do PR A
-estiverem adotadas; conflitos em `homologacao.yml` devem preservar as
-dois frentes. O gate é responsabilidade específica do Hub e não exige
+(CD-04/CD-05) e, depois, CD-05.1. `migrations_result: success` só é
+registrado a partir do recibo das migrations executadas no banco de
+homologação, não apenas do CI descartável. Antes da primeira publicação
+com o contrato v2, a cópia instalada do script precisa ser atualizada
+por procedimento autorizado e, se o banco existente não tiver registro
+de migrations, a baseline precisa de adoção comprovada; o script
+bloqueia esse estado em vez de adotá-lo automaticamente. O gate também
+confere o hash do script do manifesto contra o blob da candidata. O
+gate é responsabilidade específica do Hub e não exige
 build ou homologação de hardware Edge.
 
 Nenhum Ruleset é alterado nesta etapa. Somente após propagação
@@ -98,7 +117,9 @@ não são substituídos.
 
 ## Testes e limitações
 
-A matriz local HML-T01 a HML-T22 está em
-`.github/tests/test_validar_candidata_homologada.py`. Testes locais com
+A matriz local HML-T01 a HML-T26 está em
+`.github/tests/test_validar_candidata_homologada.py` e os cenários do
+contrato de implantação em `deploy/core/tests/test-publicar-homologacao.sh`.
+Testes locais com
 fixtures não são homologação real do GitHub. Este PR não faz merge,
 promoção, alteração de Rulesets, deploy, release ou acesso à VPS.
