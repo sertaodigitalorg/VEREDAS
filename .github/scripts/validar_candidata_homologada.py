@@ -43,14 +43,19 @@ MANIFEST_FIELDS = {
     "artifact_identity_type",
     "artifact_identity",
     "package_sha256",
+    "deployment_contract_version",
+    "deployment_script_sha256",
+    "migration_versions",
     "build_result",
     "deployment_result",
     "migrations_result",
     "healthcheck_result",
+    "login_result",
     "generated_at",
 }
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+MIGRATION_VERSION_RE = re.compile(r"^DoctrineMigrations\\[A-Za-z0-9_]+$")
 API_BASE = "https://api.github.com"
 
 
@@ -132,7 +137,7 @@ def validate_jobs(jobs: object) -> None:
 
 def expected_artifact_names(run: dict, candidate_sha: str) -> dict[str, str]:
     return {
-        "core": f"core-{candidate_sha}",
+        "core": f"core-{candidate_sha}-attempt-{run['run_attempt']}",
         "manifest": f"homologacao-manifesto-{candidate_sha}-attempt-{run['run_attempt']}",
     }
 
@@ -168,7 +173,7 @@ def validate_manifest(manifest: object, run: dict, candidate_sha: str,
     require(isinstance(manifest, dict), "manifesto ausente ou invalido")
     require(set(manifest) == MANIFEST_FIELDS,
             "manifesto com campos ausentes ou inesperados")
-    require(type(manifest["schema_version"]) is int and manifest["schema_version"] == 1,
+    require(type(manifest["schema_version"]) is int and manifest["schema_version"] == 2,
             "schema_version do manifesto nao suportada")
     require(manifest["repository"] == OFFICIAL_REPOSITORY,
             "manifesto de outro repositorio")
@@ -192,8 +197,21 @@ def validate_manifest(manifest: object, run: dict, candidate_sha: str,
     require(isinstance(manifest["package_sha256"], str)
             and bool(DIGEST_RE.fullmatch(manifest["package_sha256"])),
             "checksum do pacote invalido")
+    require(type(manifest["deployment_contract_version"]) is int
+            and manifest["deployment_contract_version"] == 2,
+            "contrato de implantacao nao suportado")
+    require(isinstance(manifest["deployment_script_sha256"], str)
+            and bool(DIGEST_RE.fullmatch(manifest["deployment_script_sha256"])),
+            "identidade do script de implantacao invalida")
+    versions = manifest["migration_versions"]
+    require(isinstance(versions, list) and bool(versions)
+            and len(versions) == len(set(versions))
+            and all(isinstance(version, str)
+                    and bool(MIGRATION_VERSION_RE.fullmatch(version))
+                    for version in versions),
+            "versoes de migrations registradas invalidas")
     for field in ("build_result", "deployment_result", "migrations_result",
-                  "healthcheck_result"):
+                  "healthcheck_result", "login_result"):
         require(manifest[field] == "success", f"{field} nao aprovado")
     generated_at = manifest["generated_at"]
     require(isinstance(generated_at, str) and generated_at.endswith("Z"),
@@ -218,7 +236,8 @@ def validate_tree(candidate_tree: str, result_tree: str,
 
 
 def evaluate_evidence(context, runs, jobs, artifacts, manifest,
-                      result_tree, candidate_links, result_links) -> dict:
+                      result_tree, candidate_links, result_links,
+                      expected_deployment_script_sha256=None) -> dict:
     validate_context(context)
     candidate_sha = context["head_sha"]
     run = select_run(runs, candidate_sha)
@@ -226,6 +245,10 @@ def evaluate_evidence(context, runs, jobs, artifacts, manifest,
     validate_jobs(jobs)
     validate_artifacts(artifacts, run, candidate_sha)
     validate_manifest(manifest, run, candidate_sha, candidate_links)
+    if expected_deployment_script_sha256 is not None:
+        require(manifest["deployment_script_sha256"]
+                == expected_deployment_script_sha256,
+                "script de implantacao diverge do script da candidata")
     validate_tree(manifest["candidate_tree"], result_tree,
                   candidate_links, result_links)
     return {
@@ -234,6 +257,8 @@ def evaluate_evidence(context, runs, jobs, artifacts, manifest,
         "run_id": run["id"],
         "run_attempt": run["run_attempt"],
         "artifact_identity": manifest["artifact_identity"],
+        "deployment_script_sha256": manifest["deployment_script_sha256"],
+        "migration_versions": manifest["migration_versions"],
     }
 
 
@@ -367,6 +392,18 @@ def gitlinks_at(root: Path, ref: str) -> dict[str, str]:
     return links
 
 
+def deployment_script_sha256_at(root: Path, ref: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(root), "show",
+         f"{ref}:deploy/core/publicar-homologacao.sh"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        timeout=300, check=False,
+    )
+    require(result.returncode == 0 and bool(result.stdout),
+            "script de implantacao da candidata indisponivel")
+    return "sha256:" + hashlib.sha256(result.stdout).hexdigest()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -403,17 +440,23 @@ def main() -> int:
         selected = validate_artifacts(artifacts, run, args.head_sha)
         manifest = client.download_manifest(selected["manifest"])
         fetch_candidate(args.root, args.pr_number, args.head_sha, args.base_sha)
+        expected_script_sha256 = deployment_script_sha256_at(
+            args.root, args.head_sha)
         candidate_links = gitlinks_at(args.root, args.head_sha)
         result_tree = merge_tree(args.root, args.base_sha, args.head_sha)
         result_links = gitlinks_at(args.root, result_tree)
-        summary = evaluate_evidence(context, runs, jobs, artifacts, manifest,
-                                    result_tree, candidate_links, result_links)
+        summary = evaluate_evidence(
+            context, runs, jobs, artifacts, manifest, result_tree,
+            candidate_links, result_links,
+            expected_deployment_script_sha256=expected_script_sha256)
     except (GateError, OSError, subprocess.TimeoutExpired) as error:
         print(f"ERRO CD-04/CD-05: {error}", file=sys.stderr)
         return 1
     print(f"candidata={summary['candidate_sha']} arvore={summary['candidate_tree']}")
     print(f"run={summary['run_id']} tentativa={summary['run_attempt']} "
-          f"imagem={summary['artifact_identity']}")
+          f"imagem={summary['artifact_identity']} "
+          f"script={summary['deployment_script_sha256']} "
+          f"migrations={len(summary['migration_versions'])}")
     print("CD-04/CD-05 PASS: candidata exata homologada e artefato rastreavel.")
     return 0
 

@@ -67,10 +67,10 @@ veredas_prod exec -T db psql -v ON_ERROR_STOP=1 -U veredas -d veredas \
   -c "SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema');"
 ```
 
-Com zero tabelas, crie o esquema inicial e o administrador em sessão interativa. Digite a senha apenas no prompt protegido.
+Com zero tabelas, crie o esquema inicial pelas migrations versionadas (nunca por `doctrine:schema:create`, que deixaria o banco sem registro de migrations) e o administrador em sessão interativa. Digite a senha apenas no prompt protegido.
 
 ```bash
-veredas_prod run --rm --user www-data core-web php bin/console doctrine:schema:create --no-interaction
+veredas_prod run --rm --user www-data core-web php bin/console doctrine:migrations:migrate --no-interaction
 veredas_prod run --rm --user www-data core-web php bin/console doctrine:schema:validate
 veredas_prod run --rm --user www-data core-web php bin/console app:add-user --admin
 veredas_prod up -d --wait core-web

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matriz local HML-T01 a HML-T22 do gate da candidata exata."""
+"""Matriz local HML-T01 a HML-T26 do gate da candidata exata."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def valid_data() -> dict:
     artifacts = [
         {
             "id": 1001,
-            "name": f"core-{HEAD}",
+            "name": f"core-{HEAD}-attempt-1",
             "expired": False,
             "size_in_bytes": 123456,
             "digest": "sha256:" + "a" * 64,
@@ -72,7 +72,7 @@ def valid_data() -> dict:
         },
     ]
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "repository": module.OFFICIAL_REPOSITORY,
         "candidate_sha": HEAD,
         "candidate_tree": TREE,
@@ -82,10 +82,18 @@ def valid_data() -> dict:
         "artifact_identity_type": "docker-image-id",
         "artifact_identity": "sha256:" + "7" * 64,
         "package_sha256": "sha256:" + "8" * 64,
+        "deployment_contract_version": 2,
+        "deployment_script_sha256": "sha256:" + "9" * 64,
+        "migration_versions": [
+            r"DoctrineMigrations\Version20261211115830",
+            r"DoctrineMigrations\Version20261214130000",
+            r"DoctrineMigrations\Version20261214211653",
+        ],
         "build_result": "success",
         "deployment_result": "success",
         "migrations_result": "success",
         "healthcheck_result": "success",
+        "login_result": "success",
         "generated_at": "2026-12-19T12:10:00Z",
     }
     return {
@@ -168,7 +176,7 @@ class ExactCandidateGateTest(unittest.TestCase):
 
     def test_hml_t11_invalid_manifest_blocks(self):
         data = valid_data()
-        data["manifest"]["schema_version"] = 2
+        data["manifest"]["schema_version"] = 3
         self.assert_blocked(data)
         data = valid_data()
         del data["manifest"]["package_sha256"]
@@ -257,6 +265,64 @@ class ExactCandidateGateTest(unittest.TestCase):
         data = valid_data()
         data["manifest"]["generated_at"] = "ontem"
         self.assert_blocked(data)
+
+    def test_hml_t23_manifest_v1_without_receipt_evidence_blocks(self):
+        data = valid_data()
+        data["manifest"]["schema_version"] = 1
+        self.assert_blocked(data)
+        for field in ("deployment_contract_version",
+                      "deployment_script_sha256", "migration_versions",
+                      "login_result"):
+            with self.subTest(field=field):
+                data = valid_data()
+                del data["manifest"][field]
+                self.assert_blocked(data)
+
+    def test_hml_t24_core_artifact_must_match_run_attempt(self):
+        data = valid_data()
+        data["artifacts"][0]["name"] = f"core-{HEAD}"
+        self.assert_blocked(data)
+        data = valid_data()
+        data["artifacts"][0]["name"] = f"core-{HEAD}-attempt-2"
+        self.assert_blocked(data)
+        data = valid_data()
+        data["runs"][0]["run_attempt"] = 2
+        data["artifacts"][0]["name"] = f"core-{HEAD}-attempt-2"
+        data["artifacts"][1]["name"] = (
+            f"homologacao-manifesto-{HEAD}-attempt-2")
+        data["manifest"]["run_attempt"] = 2
+        self.assertEqual(evaluate(data)["run_attempt"], 2)
+
+    def test_hml_t25_deployment_script_must_match_candidate(self):
+        data = valid_data()
+        summary = module.evaluate_evidence(
+            data["context"], data["runs"], data["jobs"], data["artifacts"],
+            data["manifest"], data["result_tree"], data["candidate_links"],
+            data["result_links"],
+            expected_deployment_script_sha256="sha256:" + "9" * 64)
+        self.assertEqual(summary["deployment_script_sha256"],
+                         "sha256:" + "9" * 64)
+        with self.assertRaises(module.GateError):
+            module.evaluate_evidence(
+                data["context"], data["runs"], data["jobs"],
+                data["artifacts"], data["manifest"], data["result_tree"],
+                data["candidate_links"], data["result_links"],
+                expected_deployment_script_sha256="sha256:" + "0" * 64)
+
+    def test_hml_t26_receipt_results_and_migration_versions_block(self):
+        for field in ("deployment_result", "migrations_result",
+                      "healthcheck_result", "login_result"):
+            with self.subTest(field=field):
+                data = valid_data()
+                data["manifest"][field] = "failure"
+                self.assert_blocked(data)
+        version = r"DoctrineMigrations\Version20261211115830"
+        for versions in ([], [version, version], ["Version20261211115830"],
+                         "nao-e-lista"):
+            with self.subTest(versions=versions):
+                data = valid_data()
+                data["manifest"]["migration_versions"] = versions
+                self.assert_blocked(data)
 
 
 if __name__ == "__main__":
