@@ -10,7 +10,7 @@ Estados: PASS = executado nesta branch; HISTÓRICO = coberto por suíte importad
 | R04 identidade operacional | contrato | PASS | HML-T27 + publisher |
 | R05 imagem incorreta | contrato | PASS | publisher |
 | R06 volumes corretos | integração | PASS | mounts comparados no integrado |
-| R07 volumes históricos concorrentes | funcional | PARTIAL | seleção explícita; fixture dedicada pendente |
+| R07 volumes históricos concorrentes | integração real local | PASS | volume sentinela histórico coexistente foi preservado e não foi selecionado em `homologacao.env` nem em `publicacao-state/current` |
 | R08 volume ativo divergente | funcional | PASS | operação falha fechado por igualdade |
 | R09 banco novo | integração real local | PASS | 3 migrations/121 queries |
 | R10 sem migration pendente | integração real local | PASS | clone `Up-to-date` |
@@ -37,7 +37,8 @@ Estados: PASS = executado nesta branch; HISTÓRICO = coberto por suíte importad
 | R31 GOV-04 | regressão | PASS | 8 testes de governança na suíte Python |
 | R32 gitlinks | regressão | PASS | 11 testes de gitlinks + blobs protegidos conferidos |
 | R33 candidata equivalente | unitário | PASS | HML |
-| R34 sequências PostgreSQL | integração | PENDENTE FINAL | consultar pg_class/information_schema local |
+| R34 sequências PostgreSQL | integração real local | PASS | inventário `pg_class` (`relkind = 'S'`) e estado de `core_user_id_seq` preservados após recuperação física e publicação subsequente; inserção posterior avançou sem colisão |
 | R35 isolamento | integração real local | PASS | nomes exclusivos e cleanup direcionado |
+| R36 `jq` real sem shim | contrato em container descartável | PASS | `jq-1.8.2` (`/usr/bin/jq`) em container `docker:cli`: recibo v3 estruturado validado campo a campo, protocolo v2 rejeitado antes do Docker e checksum divergente bloqueado antes do `docker load` (3/3) |
 
-Resultado consolidado: 63/63 testes Python passaram; as suítes shell rápidas de contrato, backup, Compose, Gateway, orquestração, transição, rollback, trava e migrations passaram. A prova Docker integrada permanece PARTIAL: executou migrations, backup, restauração, clone, ativação e health checks, mas não foi repetida até o recibo final após os últimos ajustes. R34 continua pendente. Nenhuma simulação é declarada como infraestrutura real da VPS.
+Resultado consolidado: 63/63 testes Python passaram; o contrato do publicador passou em 10/10 cenários, incluindo ausência de dependência no preflight e falha de serialização após a ativação sem recibo falso. As suítes shell de contrato, backup, Compose, Gateway, orquestração, transição, rollback, trava, migrations e configuração do Hub passaram, assim como ShellCheck dos scripts operacionais e `actionlint`. A prova Docker integrada descartável foi repetida até o recibo v3 e aprovou banco novo, publicação normal, falha em simulação, recuperação física em novos volumes, sincronização de `homologacao.env`, publicação subsequente, volume histórico sentinela e sequências PostgreSQL. A prova integrada local usa um shim determinístico de `jq` porque o WSL não possui `jq`; complementarmente, a validação direcionada final foi executada sem shim, em container descartável `docker:cli` com `jq-1.8.2` real (`/usr/bin/jq`), aprovando 3/3 cenários: recibo v3 estruturado e validado campo a campo, protocolo v2 rejeitado antes de qualquer chamada ao Docker e checksum divergente bloqueado antes do `docker load`. Nessa fixture direcionada o orquestrador é simulado, portanto a identidade operacional do recibo sintético corresponde ao conjunto da fixture; a identidade operacional final do conjunto real versionado é `sha256:16bfb0aec10f968cc8be2d5159f7990df06e546a09fe296d9e032f8e277db381`. No host operacional, `jq` real continua sendo pré-requisito e sua ausência falha no preflight. Nenhuma simulação é declarada como infraestrutura real da VPS, e CD-05.2B/CD-05.2D permanecem NO-GO sem autorização específica.
