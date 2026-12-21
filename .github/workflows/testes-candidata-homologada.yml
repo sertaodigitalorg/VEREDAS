@@ -13,11 +13,25 @@ jobs:
   testes-candidata-exata:
     name: Testes do gate da candidata exata
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
+    env:
+      CORE_TRANSITION_TEST_IMAGE: veredas-core-ci:local
+      CORE_MIGRATIONS_TEST_IMAGE: veredas-core-ci:local
+      GATEWAY_TEST_IMAGE: nginx:1.27-alpine
+      POSTGRES_TEST_IMAGE: postgres:16
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+
+      - name: Preparar Core e imagens descartáveis das suítes integradas
+        run: |
+          git submodule update --init --depth 1 VEREDAS-Core
+          docker pull postgres:16
+          docker pull nginx:1.27-alpine
+          docker pull php:8.4-apache-bookworm
+          docker pull composer:2
+          docker build -f deploy/core/Dockerfile -t veredas-core-ci:local .
 
       - name: Executar matriz HML-T01 a HML-T30 e publicação transacional
         run: |
