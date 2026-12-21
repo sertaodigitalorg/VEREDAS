@@ -2,258 +2,193 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
-source_script="$root/deploy/core/publicar-homologacao.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-mock_bin="$tmp/bin"
+mock_bin=$tmp/bin
 mkdir -p "$mock_bin"
 
-cat > "$mock_bin/docker" <<'MOCK_DOCKER'
+cat > "$mock_bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'docker %s\n' "$*" >> "$MOCK_LOG"
+if [[ ${1:-} == image && ${2:-} == load ]]; then cat >/dev/null; exit 0; fi
+if [[ ${1:-} == image && ${2:-} == inspect ]]; then
+    [[ ${MOCK_IMAGE_DIVERGES:-0} == 0 ]] && echo "$EXPECTED_IMAGE_ID" || echo "sha256:$(printf '0%.0s' {1..64})"
+    exit 0
+fi
 if [[ ${1:-} == compose ]]; then
-    shift
-    while [[ $# -gt 0 ]]; do
-        case $1 in
-            --project-name|--env-file|-f) shift 2 ;;
-            *) break ;;
-        esac
-    done
-    command_name=${1:-}
-    shift || true
-    case $command_name in
-        config)
-            if [[ " $* " == *" --format json "* ]]; then
-                printf '%s\n' '{"services":{"core-web":{"environment":{"DEFAULT_URI":"https://homologacao.example.invalid"}}}}'
-            fi
-            ;;
-        ps)
-            if [[ " $* " == *" -q "* ]]; then
-                count_file="$MOCK_STATE_DIR/ps-count"
-                count=$(cat "$count_file" 2>/dev/null || echo 0)
-                count=$((count + 1))
-                echo "$count" > "$count_file"
-                if [[ $count -eq 1 ]]; then
-                    echo previous-container
-                else
-                    echo candidate-container
-                fi
-            else
-                echo 'mock compose ps'
-            fi
-            ;;
-        up)
-            if [[ " $* " == *" core-web "* ]]; then
-                if [[ ${CORE_IMAGE:-} == *":retorno" ]]; then
-                    echo 'activate retorno' >> "$MOCK_LOG"
-                else
-                    echo 'activate candidate' >> "$MOCK_LOG"
-                fi
-            fi
-            ;;
-        run)
-            if [[ " $* " == *" doctrine:migrations:migrate "* ]]; then
-                echo migrate >> "$MOCK_LOG"
-                if [[ ${MOCK_FAIL_MIGRATIONS:-0} == 1 ]]; then
-                    exit 1
-                fi
-            elif [[ " $* " == *" doctrine:schema:validate "* ]]; then
-                echo schema-validate >> "$MOCK_LOG"
-            fi
-            ;;
-        exec)
-            if [[ "$*" == *to_regclass* ]]; then
-                echo adoption-check >> "$MOCK_LOG"
-                if [[ ${MOCK_UNREGISTERED_SCHEMA:-0} != 1 ]]; then
-                    echo 'doctrine_migration_versions'
-                fi
-            elif [[ "$*" == *pg_tables* ]]; then
-                if [[ ${MOCK_UNREGISTERED_SCHEMA:-0} == 1 ]]; then echo 10; else echo 3; fi
-            elif [[ "$*" == *'count(*) FROM doctrine_migration_versions'* ]]; then
-                echo 2
-            else
-                echo migration-versions >> "$MOCK_LOG"
-                printf '%s\n' 'DoctrineMigrations\Version20261211115830' 'DoctrineMigrations\Version20261214130000'
-            fi
-            ;;
-        stop)
-            echo 'stop core-web' >> "$MOCK_LOG"
-            ;;
+    service=${@: -1}
+    case $service in
+        core-web) echo core-container ;;
+        gateway) echo gateway-container ;;
+        db) echo db-container ;;
+        aluno|motorista|supervisor|gestor) echo "$service-container" ;;
     esac
     exit 0
 fi
-case ${1:-} in
-    image)
-        if [[ ${2:-} == load ]]; then
-            cat >/dev/null
-            echo 'image load' >> "$MOCK_LOG"
-        elif [[ ${2:-} == inspect ]]; then
-            echo "$EXPECTED_IMAGE_ID"
-        fi
-        ;;
-    inspect)
-        container=${@: -1}
-        if [[ $container == previous-container ]]; then
-            printf 'sha256:%064d\n' 0 | tr '0' '1'
-        elif [[ ${MOCK_DIVERGENT_RUNNING:-0} == 1 ]]; then
-            printf 'sha256:%064d\n' 0 | tr '0' '2'
-        else
-            echo "$EXPECTED_IMAGE_ID"
-        fi
-        ;;
-    tag)
-        echo 'docker tag retorno' >> "$MOCK_LOG"
-        ;;
-esac
-MOCK_DOCKER
+if [[ ${1:-} == inspect ]]; then
+    format=${3:-}
+    container=${@: -1}
+    if [[ $format == *State.Running* ]]; then echo true; exit 0; fi
+    case $container in
+        core-container) echo "$EXPECTED_IMAGE_ID" ;;
+        gateway-container) echo "sha256:$(printf '1%.0s' {1..64})" ;;
+        db-container) echo "sha256:$(printf '2%.0s' {1..64})" ;;
+        aluno-container) echo "sha256:$(printf '3%.0s' {1..64})" ;;
+        motorista-container) echo "sha256:$(printf '4%.0s' {1..64})" ;;
+        supervisor-container) echo "sha256:$(printf '5%.0s' {1..64})" ;;
+        gestor-container) echo "sha256:$(printf '6%.0s' {1..64})" ;;
+        *) exit 1 ;;
+    esac
+    exit 0
+fi
+exit 1
+MOCK
+chmod +x "$mock_bin/docker"
 
-cat > "$mock_bin/curl" <<'MOCK_CURL'
-#!/usr/bin/env bash
-set -euo pipefail
-printf 'curl %s\n' "$*" >> "$MOCK_LOG"
-case "$*" in
-    *'/health'*)
-        if [[ ${MOCK_FAIL_HEALTH:-0} == 1 ]]; then
-            exit 22
-        fi
-        echo '{"status":"ok"}'
-        ;;
-    *'/pt_BR/login'*)
-        echo 200
-        ;;
-    *)
-        exit 2
-        ;;
-esac
-MOCK_CURL
-chmod +x "$mock_bin/docker" "$mock_bin/curl"
+cat > "$mock_bin/jq" <<'MOCK_JQ'
+#!/usr/bin/env python3
+import json
+import sys
+
+if "-R" in sys.argv:
+    print(json.dumps([line for line in sys.stdin.read().splitlines() if line]))
+    raise SystemExit(0)
+values = {}
+json_values = {}
+args = iter(sys.argv[1:])
+for arg in args:
+    if arg == "--arg":
+        key, raw = next(args), next(args)
+        values[key] = raw
+    elif arg == "--argjson":
+        key, raw = next(args), next(args)
+        try:
+            json_values[key] = json.loads(raw)
+        except json.JSONDecodeError:
+            raise SystemExit(f"argjson invalido para {key}: {raw!r}; argv={sys.argv!r}")
+if "core" in values:
+    result = {
+        "core": {"state": "deployed", "image_id": values["core"]},
+        "gateway": {"state": "preserved", "image_id": values["gateway"]},
+        "postgres": {"state": "preserved", "image_id": values["postgres"]},
+        "pwas": {name: {"state": "preserved", "image_id": values[name]}
+                 for name in ("aluno", "motorista", "supervisor", "gestor")},
+    }
+else:
+    result = dict(values)
+    result.update(json_values)
+print(json.dumps(result, separators=(",", ":")))
+MOCK_JQ
+chmod +x "$mock_bin/jq"
 
 release=$(printf 'a%.0s' {1..40})
 image_id="sha256:$(printf 'b%.0s' {1..64})"
-package_file="$tmp/core.tar.gz"
-printf 'pacote sintetico do contrato de implantacao\n' > "$package_file"
-package_sha256="sha256:$(sha256sum -- "$package_file" | awk '{print $1}')"
-script_sha256="sha256:$(sha256sum -- "$source_script" | awk '{print $1}')"
+package=$tmp/core.tar.gz
+printf 'pacote sintetico v3\n' > "$package"
+package_sha="sha256:$(sha256sum "$package" | awk '{print $1}')"
 
-fail() {
-    echo "FALHA: $1" >&2
-    echo '--- log simulado ---' >&2
-    cat "$MOCK_LOG" >&2 || true
-    echo '--- stderr do script ---' >&2
-    cat "$case_dir/stderr" >&2 || true
-    exit 1
-}
-
-assert_status() {
-    [[ $status -eq $1 ]] || fail "status esperado $1, obtido $status"
-}
-
-assert_log_contains() {
-    grep -Fq -- "$1" "$MOCK_LOG" || fail "log nao contem: $1"
-}
-
-assert_log_not_contains() {
-    if grep -Fq -- "$1" "$MOCK_LOG"; then
-        fail "log nao deveria conter: $1"
-    fi
-}
+fail() { echo "FALHA: $*" >&2; cat "$case_dir/stderr" >&2 || true; cat "$case_dir/receipt" >&2 || true; exit 1; }
 
 setup_case() {
-    case_dir="$tmp/$1"
-    deploy_dir="$case_dir/deploy"
-    mkdir -p "$deploy_dir" "$case_dir/state"
-    cp -- "$source_script" "$deploy_dir/publicar-homologacao.sh"
-    : > "$deploy_dir/homologacao.env"
-    export MOCK_LOG="$case_dir/mock.log"
-    export MOCK_STATE_DIR="$case_dir/state"
-    export EXPECTED_IMAGE_ID="$image_id"
-    export MOCK_FAIL_MIGRATIONS=0
-    export MOCK_FAIL_HEALTH=0
-    export MOCK_DIVERGENT_RUNNING=0
-    export MOCK_UNREGISTERED_SCHEMA=0
+    case_dir=$tmp/$1
+    deploy=$case_dir/deploy/core
+    mkdir -p "$deploy" "$case_dir/deploy/pwa" "$deploy/gateway-state"
+    for file in publicar-homologacao.sh identidade-operacional.sh operacoes-homologacao.sh backup-frio.sh verificar-migracoes.sh compose.yaml compose.gateway.yaml gateway-homologacao.conf; do
+        cp "$root/deploy/core/$file" "$deploy/$file"
+    done
+    cp "$root/deploy/pwa/compose.yaml" "$case_dir/deploy/pwa/compose.yaml"
+    cat > "$deploy/orquestrar-homologacao.sh" <<'ORCHESTRATOR'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${MOCK_ORCHESTRATOR_FAIL:-0} == 0 ]] || exit 1
+state=$3
+mkdir -p "$state"
+cat > "$state/current" <<EOF
+image=$2
+db_volume=municipio_postgres_data
+checklist_volume=municipio_checklist_uploads
+release=$1
+EOF
+printf 'DoctrineMigrations\\Version20261211115830\t%s\n' "$(printf '7%.0s' {1..64})" > "$state/migrations-ledger"
+ORCHESTRATOR
+    chmod +x "$deploy"/*.sh
+    cat > "$deploy/homologacao.env" <<'ENV'
+PWA_PROJECT_NAME=veredas-pwa-teste
+ENV
+    export MOCK_LOG=$case_dir/mock.log EXPECTED_IMAGE_ID=$image_id
+    export MOCK_IMAGE_DIVERGES=0 MOCK_ORCHESTRATOR_FAIL=0
     : > "$MOCK_LOG"
-    package_sha256_arg=$package_sha256
-    script_sha256_arg=$script_sha256
+    script_sha="sha256:$(sha256sum "$deploy/publicar-homologacao.sh" | awk '{print $1}')"
+    operational_sha=$(bash "$deploy/identidade-operacional.sh" digest)
+    package_arg=$package_sha script_arg=$script_sha operational_arg=$operational_sha
+    header_fields=5
 }
 
 run_case() {
-    input_file="$case_dir/input"
-    {
-        printf '%s %s %s %s\n' "$release" "$image_id" "$package_sha256_arg" "$script_sha256_arg"
-        cat -- "$package_file"
-    } > "$input_file"
+    input=$case_dir/input
+    if [[ $header_fields == 4 ]]; then
+        printf '%s %s %s %s\n' "$release" "$image_id" "$package_arg" "$script_arg" > "$input"
+    else
+        printf '%s %s %s %s %s\n' "$release" "$image_id" "$package_arg" "$script_arg" "$operational_arg" > "$input"
+    fi
+    cat "$package" >> "$input"
     set +e
-    PATH="$mock_bin:$PATH" bash "$deploy_dir/publicar-homologacao.sh" < "$input_file" > "$case_dir/receipt" 2> "$case_dir/stderr"
+    PATH="$mock_bin:$PATH" bash "$deploy/publicar-homologacao.sh" < "$input" > "$case_dir/receipt" 2> "$case_dir/stderr"
     status=$?
     set -e
 }
 
 setup_case sucesso
 run_case
-assert_status 0
-[[ $(wc -l < "$case_dir/receipt") -eq 1 ]] || fail 'recibo deve ter uma unica linha JSON'
-jq -e --arg release "$release" --arg image_id "$image_id" --arg package_sha256 "$package_sha256" --arg script_sha256 "$script_sha256" '.status == "success" and .release == $release and .image_id == $image_id and .package_sha256 == $package_sha256 and .deployment_contract_version == 2 and .deployment_script_sha256 == $script_sha256 and .migrations_result == "success" and (.migration_versions | length) == 2 and .healthcheck_result == "success" and .login_result == "success"' "$case_dir/receipt" >/dev/null || fail 'recibo estruturado invalido'
-load_line=$(grep -n '^image load$' "$MOCK_LOG" | head -1 | cut -d: -f1)
-migrate_line=$(grep -n '^migrate$' "$MOCK_LOG" | head -1 | cut -d: -f1)
-schema_line=$(grep -n '^schema-validate$' "$MOCK_LOG" | head -1 | cut -d: -f1)
-activate_line=$(grep -n '^activate candidate$' "$MOCK_LOG" | head -1 | cut -d: -f1)
-[[ $load_line -lt $migrate_line && $migrate_line -lt $schema_line && $schema_line -lt $activate_line ]] || fail 'ordem load -> migrations -> schema -> ativacao nao respeitada'
-echo 'PASS sucesso com recibo, migrations e ordem do contrato'
+[[ $status == 0 ]] || fail 'publicação válida deveria concluir'
+python3 - "$case_dir/receipt" "$release" "$image_id" "$operational_sha" <<'PY' || fail 'recibo v3 inválido'
+import json, sys
+receipt = json.load(open(sys.argv[1], encoding="utf-8"))
+assert receipt["status"] == "success" and receipt["release"] == sys.argv[2]
+assert receipt["image_id"] == sys.argv[3] and receipt["deployment_contract_version"] == 3
+assert receipt["deployment_operational_sha256"] == sys.argv[4]
+assert receipt["gateway_result"] == "success" and receipt["pwa_result"] == "preserved"
+assert receipt["db_volume"] == "municipio_postgres_data"
+assert receipt["components"]["core"]["state"] == "deployed"
+assert all(value["state"] == "preserved" for value in receipt["components"]["pwas"].values())
+PY
+echo 'PASS contrato v3 e recibo estruturado'
 
-setup_case checksum-divergente
-package_sha256_arg="sha256:$(printf '0%.0s' {1..64})"
+setup_case protocolo-v2
+header_fields=4
 run_case
-[[ $status -ne 0 ]] || fail 'checksum divergente deveria falhar'
-assert_log_not_contains 'image load'
-assert_log_not_contains 'migrate'
-[[ ! -s $case_dir/receipt ]] || fail 'checksum divergente nao deve gerar recibo'
-echo 'PASS checksum divergente bloqueia antes do docker load'
+[[ $status != 0 && ! -s $MOCK_LOG && ! -s $case_dir/receipt ]] || fail 'protocolo v2 deveria falhar antes do Docker'
+echo 'PASS protocolo incompatível falha fechado'
 
-setup_case script-divergente
-script_sha256_arg="sha256:$(printf '0%.0s' {1..64})"
+setup_case checksum
+package_arg="sha256:$(printf '0%.0s' {1..64})"
 run_case
-[[ $status -ne 0 ]] || fail 'script divergente deveria falhar'
-[[ ! -s $MOCK_LOG ]] || fail 'script divergente nao deve chamar Docker'
-[[ ! -s $case_dir/receipt ]] || fail 'script divergente nao deve gerar recibo'
-echo 'PASS script instalado divergente bloqueia antes de qualquer alteracao'
+[[ $status != 0 && ! -s $MOCK_LOG ]] || fail 'checksum divergente deveria bloquear antes do load'
+echo 'PASS checksum divergente'
 
-setup_case falha-migrations
-export MOCK_FAIL_MIGRATIONS=1
+setup_case script
+script_arg="sha256:$(printf '0%.0s' {1..64})"
 run_case
-[[ $status -ne 0 ]] || fail 'falha de migrations deveria falhar'
-assert_log_contains 'migrate'
-assert_log_not_contains 'schema-validate'
-assert_log_not_contains 'activate candidate'
-[[ ! -s $case_dir/receipt ]] || fail 'falha de migrations nao deve gerar recibo'
-echo 'PASS falha de migrations bloqueia schema e ativacao'
+[[ $status != 0 && ! -s $MOCK_LOG ]] || fail 'script divergente deveria bloquear antes do Docker'
+echo 'PASS identidade do publicador divergente'
 
-setup_case falha-health
-export MOCK_FAIL_HEALTH=1
+setup_case operacional
+operational_arg="sha256:$(printf '0%.0s' {1..64})"
 run_case
-[[ $status -ne 0 ]] || fail 'falha de health deveria falhar'
-assert_log_contains 'activate candidate'
-assert_log_contains 'docker tag retorno'
-assert_log_contains 'activate retorno'
-[[ ! -s $case_dir/receipt ]] || fail 'falha de health nao deve gerar recibo'
-echo 'PASS falha de health retorna a imagem anterior'
+[[ $status != 0 && ! -s $MOCK_LOG ]] || fail 'conjunto operacional divergente deveria bloquear antes do Docker'
+echo 'PASS identidade operacional divergente'
 
-setup_case imagem-execucao-divergente
-export MOCK_DIVERGENT_RUNNING=1
+setup_case imagem
+export MOCK_IMAGE_DIVERGES=1
 run_case
-[[ $status -ne 0 ]] || fail 'imagem em execucao divergente deveria falhar'
-assert_log_contains 'activate retorno'
-[[ ! -s $case_dir/receipt ]] || fail 'imagem divergente nao deve gerar recibo'
-echo 'PASS imagem em execucao divergente bloqueia e retorna'
+[[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'imagem divergente deveria bloquear'
+echo 'PASS imagem divergente'
 
-setup_case banco-sem-registro
-export MOCK_UNREGISTERED_SCHEMA=1
+setup_case orquestrador
+export MOCK_ORCHESTRATOR_FAIL=1
 run_case
-[[ $status -ne 0 ]] || fail 'banco sem registro de migrations deveria falhar'
-assert_log_contains 'adoption-check'
-assert_log_not_contains 'migrate'
-assert_log_not_contains 'activate candidate'
-[[ ! -s $case_dir/receipt ]] || fail 'banco sem registro nao deve gerar recibo'
-echo 'PASS banco existente sem registro exige adocao da baseline'
+[[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'falha transacional não deve emitir recibo'
+echo 'PASS falha transacional sem recibo'
 
-echo 'Contrato de implantacao: 7/7 cenarios aprovados.'
+echo 'Contrato do publicador reconciliado: 7/7 cenários aprovados.'
