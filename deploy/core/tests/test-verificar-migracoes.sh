@@ -37,7 +37,7 @@ trap cleanup EXIT
 
 mkdir -p -- "$context/migrations"
 printf 'synthetic original\n' > "$context/migrations/Version20990101000000.php"
-printf 'FROM %s\nCOPY --chown=www-data:www-data migrations/ /app/migrations/\nLABEL io.veredas.test="migration-ledger-%s-%s"\n' \
+printf 'FROM %s\nRUN rm -rf /app/migrations\nCOPY --chown=www-data:www-data migrations/ /app/migrations/\nLABEL io.veredas.test="migration-ledger-%s-%s"\n' \
     "$base" "$$" "$RANDOM" > "$context/Dockerfile"
 image=$(docker build --pull=false -q "$context")
 
