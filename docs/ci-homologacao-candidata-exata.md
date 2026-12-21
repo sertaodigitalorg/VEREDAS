@@ -1,5 +1,11 @@
 # CD-04 e CD-05 — Homologação da candidata exata e proveniência
 
+## Contrato e manifesto v3
+
+O schema 3 preserva candidata, árvore, gitlinks, tentativa, image ID, pacote, script, migrations e resultados v2 e acrescenta `deployment_operational_sha256`, `components`, `db_volume`, `checklist_volume`, `gateway_result` e `pwa_result`.
+
+O gate recalcula a identidade operacional diretamente dos blobs da candidata. Manifestos v1/v2, identidade divergente, volumes iguais/inválidos, Core não implantado, ou Gateway/PostgreSQL/PWAs declarados incorretamente são rejeitados. O workflow mantém artefatos por tentativa e permissões mínimas; nenhum check foi adicionado aos Rulesets.
+
 ## Objetivo
 
 Impedir que uma candidata seja considerada apta à distribuição sem

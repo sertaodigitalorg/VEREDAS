@@ -1,5 +1,13 @@
 # Homologação do VEREDAS no iContainer
 
+## Estado reconciliado CD-05.2R
+
+A implantação oficial combina as garantias históricas transacionais com o contrato de evidência. A topologia canônica está em `docs/arquitetura/implantacao-hub.md`; a decisão de protocolo está no ADR-0004.
+
+O contrato v3 acrescenta `deployment_operational_sha256` aos quatro campos v2. Workflow, publicador e validador rejeitam versões anteriores. O recibo só é emitido depois de backup validado, simulação, migration quando necessária, ledger, imagem efetiva, schema, health, login, Gateway e quatro PWAs preservados. O manifesto marca somente o Core como `deployed`; Gateway, PostgreSQL e PWAs são `preserved` com image IDs observados.
+
+Os volumes configurados devem coincidir com os mounts reais. A coexistência de volumes históricos não autoriza seleção automática. Adoção de baseline não integra o publicador. Esta documentação não autoriza alterar a VPS; a transição real depende de backup atualizado, cópia externa, restauração isolada e janela CD-05.2D autorizada.
+
 O GitHub Actions constrói a imagem do Core a partir da composição fixada no workspace e testa o esquema, `/health` e `/pt_BR/login` com PostgreSQL descartável. Após um push em `integration` no repositório oficial, a imagem aprovada pode ser publicada pelo canal SSH restrito da VPS. A homologação usa o proxy HTTPS existente do ICP, como no Mandacaru.
 
 Este é um ambiente da plataforma central (Hub, Core e PWA) e não depende operacionalmente do VEREDAS-Edge. O checkout recursivo atual dos workflows baixa também o Edge apenas como composição de desenvolvimento/CI; sua redução a checkout mínimo deve ser avaliada na TDG-04.04, sem alteração de workflow nesta etapa. Veja a [VEREDAS-HUB-ADR-0003](arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](tdg-04-registro-separacao-edge.md).
