@@ -19,9 +19,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Executar matriz HML-T01 a HML-T26 e contrato de implantação
+      - name: Executar matriz HML-T01 a HML-T30 e publicação transacional
         run: |
           python3 -m py_compile .github/scripts/validar_candidata_homologada.py .github/tests/test_validar_candidata_homologada.py
           python3 -m unittest discover -s .github/tests -p 'test_validar_candidata_homologada.py' -v
-          bash -n deploy/core/publicar-homologacao.sh deploy/core/tests/test-publicar-homologacao.sh
+          bash -n deploy/core/*.sh deploy/core/tests/*.sh
           bash deploy/core/tests/test-publicar-homologacao.sh
+          bash deploy/core/tests/test-backup-frio.sh
+          bash deploy/core/tests/test-compose-gateway.sh
+          bash deploy/core/tests/test-gateway-homologacao.sh
+          bash deploy/core/tests/test-orquestrar-homologacao.sh
+          bash deploy/core/tests/test-publicacao-homologacao.sh
+          bash deploy/core/tests/test-transicao-gateway-homologacao.sh
+          bash deploy/core/tests/test-transicao-gateway-rollback.sh
+          bash deploy/core/tests/test-trava-publicacao.sh
+          bash deploy/core/tests/test-verificar-migracoes.sh
