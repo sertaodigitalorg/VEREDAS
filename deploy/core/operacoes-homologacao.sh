@@ -29,8 +29,12 @@ protected() {
 }
 if [[ -e $conf ]]; then
     protected "$conf"
+    declare -A seen_config=()
     while IFS='=' read -r key value || [[ -n ${key:-} ]]; do
         [[ -z ${key:-} || $key == \#* ]] && continue
+        [[ $key =~ ^[A-Z_]+$ ]] || fail "Chave inválida em homologacao-operacoes.conf: $key"
+        [[ -z ${seen_config[$key]:-} ]] || fail "Configuração ambígua: chave duplicada em homologacao-operacoes.conf: $key"
+        seen_config[$key]=1
         case $key in
             PROJECT_NAME) project=$value ;;
             ENV_FILE) env_file=$value ;;
@@ -42,7 +46,11 @@ if [[ -e $conf ]]; then
 fi
 [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'Nome de projeto Compose inválido.'
 [[ $env_file == /* ]] || env_file=$base/$env_file
-[[ $gateway_state == /* ]] || gateway_state=$base/$gateway_state
+case $gateway_state in
+    gateway-state|./gateway-state) gateway_state=$base/gateway-state ;;
+    "$base/gateway-state") ;;
+    *) fail 'GATEWAY_STATE_DIR deve corresponder ao diretório gateway-state montado pelo Compose.' ;;
+esac
 [[ $reversible_file == /* ]] || reversible_file=$base/$reversible_file
 protected "$env_file"
 [[ $(stat -c '%a' -- "$env_file") == 600 ]] || fail 'Arquivo de ambiente deve ter modo 0600.'
@@ -54,12 +62,15 @@ protected "$base/verificar-migracoes.sh"
 [[ $(stat -c '%u' -- "$gateway_state") == "$(id -u)" ]] || fail 'Gateway-state deve pertencer ao operador.'
 gateway_mode=$(stat -c '%a' -- "$gateway_state")
 (( (8#$gateway_mode & 8#022) == 0 )) || fail 'Gateway-state gravável por outros usuários.'
-for command in docker curl sha256sum sync stat awk grep sed tac df date cut head wc cmp paste tr; do
+for command in awk cat chmod cmp cp curl cut date df dirname docker find flock grep head id mkdir mktemp mv paste realpath rm rmdir sed sha256sum sleep sort stat sync tac tail tr wc; do
     command -v "$command" > /dev/null || fail "Comando necessário ausente: $command"
 done
+docker compose version > /dev/null 2>&1 || fail 'Comando necessário ausente: Docker Compose'
 parse_env() {
-    local key=$1 value
-    value=$(grep -E "^${key}=" "$env_file" | tail -n 1 | cut -d= -f2- || true)
+    local key=$1 value count
+    count=$(grep -c "^${key}=" -- "$env_file" || true)
+    (( count <= 1 )) || fail "Configuração ambígua: $key ocorre mais de uma vez no arquivo de ambiente."
+    value=$(grep -E "^${key}=" "$env_file" | cut -d= -f2- || true)
     value=${value%\"}; value=${value#\"}; value=${value%\'}; value=${value#\'}
     printf '%s' "$value"
 }
@@ -81,6 +92,12 @@ pwa_project_config=$(parse_env PWA_PROJECT_NAME)
 [[ $expected_backend_network =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ ]] || fail 'HOMOLOGACAO_BACKEND_NETWORK inválida ou ausente.'
 [[ $expected_frontend_network != "$expected_backend_network" ]] || fail 'As redes frontend e backend devem ser distintas.'
 [[ $pwa_project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'PWA_PROJECT_NAME inválido.'
+(( 10#$core_port >= 1 && 10#$core_port <= 65535 )) || fail 'GATEWAY_HTTP_PORT fora do intervalo válido.'
+[[ -z $public_origin || $public_origin =~ ^https://[^/?#@]+$ || $public_origin =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || fail 'PUBLIC_ORIGIN inválida.'
+for key in PWA_ALUNO_IMAGE PWA_MOTORISTA_IMAGE PWA_SUPERVISOR_IMAGE PWA_GESTOR_IMAGE; do
+    pwa_image=$(parse_env "$key") || fail "Configuração ambígua: $key."
+    [[ -n $pwa_image ]] || fail "Configuração ausente: $key."
+done
 ledger=$state/migrations-ledger
 current_file=$state/current
 journal_write() {
@@ -207,6 +224,28 @@ set_result() {
     sync -f "$journal/resultado.new"
     mv -f -- "$journal/resultado.new" "$journal/resultado"
     sync -f "$journal"
+}
+sync_env_volumes() {
+    local db=$1 files=$2 tmp
+    [[ $db =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $files =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $db != "$files" ]] ||
+        fail 'Volumes resultantes inválidos; configuração operacional não atualizada.'
+    protected "$env_file"
+    tmp=$(mktemp "$(dirname -- "$env_file")/.homologacao.env.XXXXXX")
+    chmod 600 "$tmp"
+    if ! awk -v db="$db" -v files="$files" '
+        BEGIN { db_seen = 0; files_seen = 0 }
+        /^HOMOLOGACAO_DB_VOLUME=/ { print "HOMOLOGACAO_DB_VOLUME=" db; db_seen++; next }
+        /^HOMOLOGACAO_CHECKLIST_VOLUME=/ { print "HOMOLOGACAO_CHECKLIST_VOLUME=" files; files_seen++; next }
+        { print }
+        END { if (db_seen != 1 || files_seen != 1) exit 1 }
+    ' "$env_file" > "$tmp"; then
+        rm -f -- "$tmp"
+        fail 'Configuração de volumes ausente ou ambígua; liberação bloqueada.'
+    fi
+    sync -f "$tmp"
+    mv -f -- "$tmp" "$env_file"
+    chmod 600 "$env_file"
+    sync -f "$(dirname -- "$env_file")"
 }
 cleanup_validation() {
     local container=${clone_project}-validacao-db volume
@@ -413,7 +452,7 @@ preparar)
     done
     if ! grep -q '127.0.0.1' < <(docker inspect --format '{{json .HostConfig.PortBindings}}' "$gateway"); then fail 'Gateway deve publicar somente em loopback.'; fi
     allowed_names=" $(docker inspect --format '{{.Name}}' "$gateway" "$core" "$db" | tr -d '/' | paste -sd' ' -) "
-    backend_containers=$(docker network inspect "${project}_backend" --format '{{range .Containers}}{{.Name}} {{end}}')
+    backend_containers=$(docker network inspect "$expected_backend_network" --format '{{range .Containers}}{{.Name}} {{end}}')
     for name in $backend_containers; do [[ $allowed_names == *" $name "* ]] || fail "Cliente desconhecido na rede do banco: $name"; done
     if [[ -f $current_file ]]; then
         protected "$current_file"
@@ -463,7 +502,7 @@ parar)
     core=$(active_container core-web "$previous")
     ! running "$core" || fail 'Core continua em execução.'
     allowed_names=" $(docker inspect --format '{{.Name}}' "$(active_container gateway "$previous")" "$core" "$(active_container db "$previous")" | tr -d '/' | paste -sd' ' -) "
-    for name in $(docker network inspect "${project}_backend" --format '{{range .Containers}}{{.Name}} {{end}}'); do
+    for name in $(docker network inspect "$expected_backend_network" --format '{{range .Containers}}{{.Name}} {{end}}'); do
         [[ $allowed_names == *" $name "* ]] || fail "Cliente desconhecido na rede do banco: $name"
     done
     db=$(active_container db "$previous")
@@ -602,6 +641,13 @@ liberar)
     printf 'image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\nledger_sha256=%s\n' "$result_image" "$result_db" "$result_files" "$result_release" "$ledger_sha" > "$journal/current.new"
     chmod 600 "$journal/current.new"
     sync -f "$journal/current.new"
+    if [[ ! -f $gateway_state/open ]]; then
+        # Persistir os volumes efetivamente ativos antes de current/open.
+        # Após recuperação física eles diferem dos volumes anteriores; sem
+        # esta sincronização a próxima publicação falharia no preflight.
+        # A operação é idempotente se liberar for reexecutado após uma falha.
+        sync_env_volumes "$result_db" "$result_files"
+    fi
     if [[ -f $gateway_state/open ]]; then
         cmp -s "$journal/current.new" "$current_file" || fail 'Gateway aberto com registro divergente; intervenção necessária.'
     else

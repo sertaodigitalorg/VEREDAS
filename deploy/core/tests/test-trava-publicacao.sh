@@ -13,6 +13,23 @@ for file in operacoes-homologacao.sh backup-frio.sh verificar-migracoes.sh compo
   printf 'fixture\n' > "$install/$file"
 done
 printf 'fixture\n' > "$directory/deploy/pwa/compose.yaml"
+chmod 600 "$install"/*.yaml "$install"/*.conf "$directory/deploy/pwa/compose.yaml"
+cat > "$install/homologacao.env" <<'ENV'
+POSTGRES_IMAGE=postgres:16
+GATEWAY_IMAGE=nginx:1.27-alpine
+PWA_ALUNO_IMAGE=nginx:1.27-alpine
+PWA_MOTORISTA_IMAGE=nginx:1.27-alpine
+PWA_SUPERVISOR_IMAGE=nginx:1.27-alpine
+PWA_GESTOR_IMAGE=nginx:1.27-alpine
+PUBLIC_ORIGIN=https://example.invalid
+GATEWAY_HTTP_PORT=18092
+HOMOLOGACAO_DB_VOLUME=municipio_postgres_data
+HOMOLOGACAO_CHECKLIST_VOLUME=municipio_checklist_uploads
+HOMOLOGACAO_FRONTEND_NETWORK=municipio_frontend
+HOMOLOGACAO_BACKEND_NETWORK=municipio_backend
+PWA_PROJECT_NAME=veredas-pwa-teste
+ENV
+chmod 600 "$install/homologacao.env"
 
 cat > "$install/orquestrar-homologacao.sh" <<'ORCHESTRATOR'
 #!/usr/bin/env bash
@@ -25,12 +42,19 @@ ORCHESTRATOR
 cat > "$install/fake-bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ ${1:-} == image && ${2:-} == load ]]; then cat >/dev/null
+if [[ ${1:-} == compose && ${2:-} == version ]]; then echo 'Docker Compose version test'
+elif [[ ${1:-} == image && ${2:-} == load ]]; then cat >/dev/null
 elif [[ ${1:-} == image && ${2:-} == inspect ]]; then echo "$TEST_IMAGE_ID"
 else exit 1
 fi
 DOCKER
-chmod 700 "$install"/*.sh "$install/fake-bin/docker"
+cat > "$install/fake-bin/jq" <<'JQ'
+#!/usr/bin/env bash
+set -euo pipefail
+cat > /dev/null
+echo '{}'
+JQ
+chmod 700 "$install"/*.sh "$install/fake-bin/docker" "$install/fake-bin/jq"
 
 release=1111111111111111111111111111111111111111
 image_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

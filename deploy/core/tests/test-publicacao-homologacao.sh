@@ -175,7 +175,14 @@ publish() {
   script_sha="sha256:$(sha256sum "$install/publicar-homologacao.sh" | awk '{print $1}')"
   operational_sha=$(bash "$install/identidade-operacional.sh" digest)
   { printf '%s %s %s %s %s\n' "$release" "$image_id" "$package_sha" "$script_sha" "$operational_sha"; cat "$package"; } |
-    bash "$install/publicar-homologacao.sh"
+    bash "$install/publicar-homologacao.sh" > "$directory/receipt-$release.json"
+}
+assert_sentinel_preserved() {
+  [[ -n $sentinel ]] || { echo 'Volume historico sentinela nao foi criado.' >&2; exit 1; }
+  docker volume inspect "$sentinel" > /dev/null
+  [[ $(docker run --pull never --rm --network none --mount "type=volume,source=$sentinel,destination=/sentinel,readonly" --entrypoint sh postgres:16 -c 'cat /sentinel/marker') == historico ]] || { echo 'Volume historico concorrente foi alterado.' >&2; exit 1; }
+  ! grep -Fxq "HOMOLOGACAO_DB_VOLUME=$sentinel" "$install/homologacao.env" || { echo 'Volume historico concorrente foi selecionado no ambiente.' >&2; exit 1; }
+  ! grep -Fxq "db_volume=$sentinel" "$state/current" || { echo 'Volume historico concorrente foi selecionado como volume ativo.' >&2; exit 1; }
 }
 cp -a "$root/deploy/core/." "$install/"
 mkdir -p "$directory/pwa"
@@ -208,6 +215,7 @@ chmod 600 "$install/migracoes-reversiveis.txt"
 docker volume create "$db_volume" > /dev/null
 docker volume create "$files_volume" > /dev/null
 sentinel=$(docker volume create "veredas-homologacao-db-recovery-$project")
+docker run --pull never --rm --network none --mount "type=volume,source=$sentinel,destination=/sentinel" --entrypoint sh postgres:16 -c 'printf historico > /sentinel/marker'
 export HOMOLOGACAO_DB_VOLUME=$db_volume
 export HOMOLOGACAO_CHECKLIST_VOLUME=$files_volume
 candidate_id=$(build_image "veredas-core-homologacao:$release1" candidato)
@@ -224,6 +232,13 @@ wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"
 docker exec "$(compose ps -q core-web)" sh -c 'printf antes > /app/var/private/driver-checklists/prova.txt'
 docker exec "$(compose ps -q db)" psql -X -w -U veredas -d veredas -v ON_ERROR_STOP=1 -c "INSERT INTO core_user (is_active, created_at, updated_at, full_name, username, email, password, roles) VALUES (true, now(), now(), 'Usuario Teste', 'teste-publicacao', 'teste@example.invalid', 'sintetico', '[]');"
+initial_user_id=$(db_count "SELECT id FROM core_user WHERE username = 'teste-publicacao'")
+if ! [[ $initial_user_id =~ ^[0-9]+$ ]]; then echo 'Usuario inicial sem ID numerico.' >&2; exit 1; fi
+[[ $(db_count "SELECT pg_get_serial_sequence('public.core_user', 'id')") == public.core_user_id_seq ]] || { echo 'Sequencia de core_user nao identificada.' >&2; exit 1; }
+initial_sequence_state=$(db_count "SELECT last_value || ':' || is_called FROM public.core_user_id_seq")
+[[ $initial_sequence_state == "$initial_user_id:true" ]] || { echo 'Estado inicial da sequencia de core_user inesperado.' >&2; exit 1; }
+initial_sequence_inventory=$(db_count "SELECT string_agg(c.relname, ',' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'S'")
+[[ $initial_sequence_inventory == *core_user_id_seq* ]] || { echo 'Inventario inicial de sequencias PostgreSQL incompleto.' >&2; exit 1; }
 mkdir -p "$state"
 chmod 700 "$state"
 cat > "$state/migrations-ledger" <<'LEDGER'
@@ -235,8 +250,16 @@ printf 'image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\nledger_sha256=%
 chmod 600 "$state/migrations-ledger" "$state/current"
 wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"
+assert_sentinel_preserved
 publish "$release2" "$normal_id"
 grep -q "image=$normal_id" "$state/current"
+grep -Fq '"status":"success"' "$directory/receipt-$release2.json"
+grep -Fq '"deployment_contract_version":3' "$directory/receipt-$release2.json"
+grep -Fq '"release":"'$release2'"' "$directory/receipt-$release2.json"
+grep -Fq '"db_volume":"'$db_volume'"' "$directory/receipt-$release2.json"
+grep -Fq '"checklist_volume":"'$files_volume'"' "$directory/receipt-$release2.json"
+grep -Fq '"gateway_result":"success"' "$directory/receipt-$release2.json"
+grep -Fq '"pwa_result":"preserved"' "$directory/receipt-$release2.json"
 [[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Publicacao normal alterou migracoes.' >&2; exit 1; }
 wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"
@@ -265,6 +288,32 @@ files_volume=$new_files
 [[ $(db_count "SELECT to_regclass('public.publicacao_probe') IS NOT NULL") == f ]] || { echo 'Tabela da candidata permaneceu apos recuperacao.' >&2; exit 1; }
 [[ $(db_count "SELECT count(*) FROM core_user WHERE username = 'teste-publicacao'") == 1 ]] || { echo 'Recuperacao fisica perdeu dados.' >&2; exit 1; }
 [[ $(docker exec "$(compose ps -q core-web)" cat /app/var/private/driver-checklists/prova.txt) == antes ]] || { echo 'Recuperacao fisica perdeu checklist.' >&2; exit 1; }
+[[ $(db_count 'SELECT max(id) FROM core_user') == "$initial_user_id" ]] || { echo 'Recuperacao fisica alterou o maior ID de core_user.' >&2; exit 1; }
+[[ $(db_count "SELECT last_value || ':' || is_called FROM public.core_user_id_seq") == "$initial_sequence_state" ]] || { echo 'Recuperacao fisica nao preservou o estado da sequencia de core_user.' >&2; exit 1; }
+[[ $(db_count "SELECT string_agg(c.relname, ',' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'S'") == "$initial_sequence_inventory" ]] || { echo 'Recuperacao fisica alterou o inventario de sequencias PostgreSQL.' >&2; exit 1; }
+assert_sentinel_preserved
 wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"
-echo 'Teste ponta a ponta descartavel: banco novo, publicacao normal, falha e recuperacao fisica verificados.'
+grep -Fxq "HOMOLOGACAO_DB_VOLUME=$new_db" "$install/homologacao.env" || { echo 'Recuperacao fisica nao sincronizou o volume do banco no ambiente.' >&2; exit 1; }
+grep -Fxq "HOMOLOGACAO_CHECKLIST_VOLUME=$new_files" "$install/homologacao.env" || { echo 'Recuperacao fisica nao sincronizou o volume de checklists no ambiente.' >&2; exit 1; }
+[[ $(grep -c '^HOMOLOGACAO_DB_VOLUME=' "$install/homologacao.env") == 1 ]] || { echo 'Volume do banco duplicado no ambiente apos recuperacao.' >&2; exit 1; }
+[[ $(grep -c '^HOMOLOGACAO_CHECKLIST_VOLUME=' "$install/homologacao.env") == 1 ]] || { echo 'Volume de checklists duplicado no ambiente apos recuperacao.' >&2; exit 1; }
+publish "$release2" "$normal_id"
+grep -q "image=$normal_id" "$state/current"
+[[ $(grep '^db_volume=' "$state/current" | cut -d= -f2-) == "$new_db" ]] || { echo 'Publicacao subsequente trocou o volume recuperado do banco.' >&2; exit 1; }
+[[ $(grep '^checklist_volume=' "$state/current" | cut -d= -f2-) == "$new_files" ]] || { echo 'Publicacao subsequente trocou o volume recuperado de checklists.' >&2; exit 1; }
+grep -Fq '"db_volume":"'$new_db'"' "$directory/receipt-$release2.json"
+grep -Fq '"checklist_volume":"'$new_files'"' "$directory/receipt-$release2.json"
+[[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Publicacao subsequente alterou migracoes.' >&2; exit 1; }
+[[ $(db_count "SELECT count(*) FROM core_user WHERE username = 'teste-publicacao'") == 1 ]] || { echo 'Publicacao subsequente perdeu dados.' >&2; exit 1; }
+[[ $(docker exec "$(compose ps -q core-web)" cat /app/var/private/driver-checklists/prova.txt) == antes ]] || { echo 'Publicacao subsequente perdeu checklist.' >&2; exit 1; }
+[[ $(db_count "SELECT last_value || ':' || is_called FROM public.core_user_id_seq") == "$initial_sequence_state" ]] || { echo 'Publicacao subsequente nao preservou o estado da sequencia de core_user.' >&2; exit 1; }
+[[ $(db_count "SELECT string_agg(c.relname, ',' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'S'") == "$initial_sequence_inventory" ]] || { echo 'Publicacao subsequente alterou o inventario de sequencias PostgreSQL.' >&2; exit 1; }
+next_user_id=$(db_count "WITH inserted AS (INSERT INTO core_user (is_active, created_at, updated_at, full_name, username, email, password, roles) VALUES (true, now(), now(), 'Usuario Sequencia', 'teste-sequencia', 'sequencia@example.invalid', 'sintetico', '[]') RETURNING id) SELECT id FROM inserted")
+if ! [[ $next_user_id =~ ^[0-9]+$ ]]; then echo 'Insercao apos recuperacao nao retornou ID numerico.' >&2; exit 1; fi
+if (( next_user_id <= initial_user_id )); then echo 'Sequencia PostgreSQL nao avancou sem colisao apos recuperacao.' >&2; exit 1; fi
+[[ $(db_count "SELECT count(*) FROM core_user WHERE username IN ('teste-publicacao', 'teste-sequencia')") == 2 ]] || { echo 'Usuarios da prova de sequencia nao foram preservados.' >&2; exit 1; }
+assert_sentinel_preserved
+wait_url "$origin/health"
+wait_url "$origin/pt_BR/login"
+echo 'Teste ponta a ponta descartavel: banco novo, publicacao normal, falha, recuperacao fisica, publicacao subsequente, volume historico e sequencias PostgreSQL verificados.'

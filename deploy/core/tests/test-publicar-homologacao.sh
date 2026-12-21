@@ -16,6 +16,7 @@ if [[ ${1:-} == image && ${2:-} == inspect ]]; then
     [[ ${MOCK_IMAGE_DIVERGES:-0} == 0 ]] && echo "$EXPECTED_IMAGE_ID" || echo "sha256:$(printf '0%.0s' {1..64})"
     exit 0
 fi
+if [[ ${1:-} == compose && ${2:-} == version ]]; then echo 'Docker Compose version test'; exit 0; fi
 if [[ ${1:-} == compose ]]; then
     service=${@: -1}
     case $service in
@@ -49,11 +50,14 @@ chmod +x "$mock_bin/docker"
 cat > "$mock_bin/jq" <<'MOCK_JQ'
 #!/usr/bin/env python3
 import json
+import os
 import sys
 
 if "-R" in sys.argv:
     print(json.dumps([line for line in sys.stdin.read().splitlines() if line]))
     raise SystemExit(0)
+if os.environ.get("MOCK_JQ_FAIL_RECEIPT") == "1" and "--arg" in sys.argv:
+    raise SystemExit(1)
 values = {}
 json_values = {}
 args = iter(sys.argv[1:])
@@ -112,12 +116,27 @@ release=$1
 EOF
 printf 'DoctrineMigrations\\Version20261211115830\t%s\n' "$(printf '7%.0s' {1..64})" > "$state/migrations-ledger"
 ORCHESTRATOR
-    chmod +x "$deploy"/*.sh
+    chmod 700 "$deploy"/*.sh
+    chmod 600 "$deploy"/*.yaml "$deploy"/*.conf "$case_dir/deploy/pwa/compose.yaml"
     cat > "$deploy/homologacao.env" <<'ENV'
+POSTGRES_IMAGE=postgres:16
+GATEWAY_IMAGE=nginx:1.27-alpine
+PWA_ALUNO_IMAGE=nginx:1.27-alpine
+PWA_MOTORISTA_IMAGE=nginx:1.27-alpine
+PWA_SUPERVISOR_IMAGE=nginx:1.27-alpine
+PWA_GESTOR_IMAGE=nginx:1.27-alpine
+PUBLIC_ORIGIN=https://example.invalid
+GATEWAY_HTTP_PORT=18092
+HOMOLOGACAO_DB_VOLUME=municipio_postgres_data
+HOMOLOGACAO_CHECKLIST_VOLUME=municipio_checklist_uploads
+HOMOLOGACAO_FRONTEND_NETWORK=municipio_frontend
+HOMOLOGACAO_BACKEND_NETWORK=municipio_backend
 PWA_PROJECT_NAME=veredas-pwa-teste
 ENV
+    chmod 600 "$deploy/homologacao.env"
+    unset RUN_PATH
     export MOCK_LOG=$case_dir/mock.log EXPECTED_IMAGE_ID=$image_id
-    export MOCK_IMAGE_DIVERGES=0 MOCK_ORCHESTRATOR_FAIL=0
+    export MOCK_IMAGE_DIVERGES=0 MOCK_ORCHESTRATOR_FAIL=0 MOCK_JQ_FAIL_RECEIPT=0
     : > "$MOCK_LOG"
     script_sha="sha256:$(sha256sum "$deploy/publicar-homologacao.sh" | awk '{print $1}')"
     operational_sha=$(bash "$deploy/identidade-operacional.sh" digest)
@@ -134,9 +153,23 @@ run_case() {
     fi
     cat "$package" >> "$input"
     set +e
-    PATH="$mock_bin:$PATH" bash "$deploy/publicar-homologacao.sh" < "$input" > "$case_dir/receipt" 2> "$case_dir/stderr"
+    PATH="${RUN_PATH:-$mock_bin:$PATH}" bash "$deploy/publicar-homologacao.sh" < "$input" > "$case_dir/receipt" 2> "$case_dir/stderr"
     status=$?
     set -e
+}
+
+make_restricted_bin() {
+    local omitted=$1 dir=$tmp/restricted-$1 cmd
+    mkdir -p "$dir"
+    for cmd in awk bash cat chmod cmp cp curl cut date df dirname env find flock grep head id mkdir mktemp mv paste python3 readlink realpath rm rmdir sed sha256sum sleep sort stat sync tac tail tr wc; do
+        [[ $cmd == "$omitted" ]] && continue
+        ln -sf "$(command -v "$cmd")" "$dir/$cmd"
+    done
+    cp "$mock_bin/docker" "$dir/docker"
+    if [[ $omitted != jq ]]; then cp "$mock_bin/jq" "$dir/jq"; fi
+    chmod +x "$dir/docker"
+    [[ ! -e $dir/jq ]] || chmod +x "$dir/jq"
+    printf '%s' "$dir"
 }
 
 setup_case sucesso
@@ -164,7 +197,8 @@ echo 'PASS protocolo incompatível falha fechado'
 setup_case checksum
 package_arg="sha256:$(printf '0%.0s' {1..64})"
 run_case
-[[ $status != 0 && ! -s $MOCK_LOG ]] || fail 'checksum divergente deveria bloquear antes do load'
+[[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'checksum divergente deveria bloquear sem recibo'
+[[ $(cat "$MOCK_LOG") == 'docker compose version' ]] || fail 'checksum divergente deveria bloquear antes do load'
 echo 'PASS checksum divergente'
 
 setup_case script
@@ -191,4 +225,32 @@ run_case
 [[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'falha transacional não deve emitir recibo'
 echo 'PASS falha transacional sem recibo'
 
-echo 'Contrato do publicador reconciliado: 7/7 cenários aprovados.'
+setup_case sem-jq
+RUN_PATH=$(make_restricted_bin jq)
+run_case
+unset RUN_PATH
+[[ $status != 0 && ! -s $case_dir/receipt && ! -s $MOCK_LOG ]] || fail 'ausência de jq deveria falhar antes do Docker e sem recibo'
+grep -q 'Dependência obrigatória ausente: jq' "$case_dir/stderr" || fail 'erro de jq deveria ser objetivo'
+[[ ! -e $deploy/publicacao-state && ! -e $deploy/.publicacao.lock ]] || fail 'ausência de jq alterou estado operacional'
+echo 'PASS ausência de jq falha no preflight'
+
+setup_case sem-curl
+RUN_PATH=$(make_restricted_bin curl)
+run_case
+unset RUN_PATH
+[[ $status != 0 && ! -s $case_dir/receipt && ! -s $MOCK_LOG ]] || fail 'ausência de curl deveria falhar antes do Docker e sem recibo'
+grep -q 'Dependência obrigatória ausente: curl' "$case_dir/stderr" || fail 'erro de curl deveria ser objetivo'
+[[ ! -e $deploy/publicacao-state && ! -e $deploy/.publicacao.lock ]] || fail 'ausência de curl alterou estado operacional'
+echo 'PASS ausência de dependência crítica falha no preflight'
+
+setup_case recibo
+export MOCK_JQ_FAIL_RECEIPT=1
+run_case
+[[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'falha de serialização não deve emitir recibo parcial'
+grep -q 'emissão do recibo v3 falhou' "$case_dir/stderr" || fail 'falha de recibo deveria ser registrada'
+grep -q "^release=$release$" "$deploy/publicacao-state/current" || fail 'release ativa deveria permanecer identificável'
+grep -q "^image=$image_id$" "$deploy/publicacao-state/current" || fail 'imagem ativa deveria permanecer identificável'
+[[ -s $deploy/publicacao-state/migrations-ledger ]] || fail 'ledger deveria permanecer consistente'
+echo 'PASS falha após ativação sem recibo falso'
+
+echo 'Contrato do publicador reconciliado: 10/10 cenários aprovados.'

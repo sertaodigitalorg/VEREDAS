@@ -17,10 +17,10 @@ source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target_mode=$(stat -c '%a' -- "$target")
 (( (8#$target_mode & 8#022) == 0 )) || fail 'Diretório ativo gravável por outros usuários.'
 
-for command in docker curl flock pgrep sha256sum sync stat awk grep sed cut head tail wc paste tr \
-  install realpath date cp mv rm rmdir mkdir chmod; do
+for command in awk chmod cp curl cut date dirname docker flock grep id install mkdir mv paste pgrep realpath rm rmdir sed sha256sum stat sync tr wc; do
   command -v "$command" > /dev/null || fail "Comando necessário ausente: $command"
 done
+docker compose version > /dev/null 2>&1 || fail 'Comando necessário ausente: Docker Compose'
 
 exec 8>"$target/.publicacao.lock"
 flock -w 300 8
@@ -44,14 +44,33 @@ docker image inspect "$gateway_image" > /dev/null || fail 'Imagem revisada do ga
 [[ $(docker image inspect --format '{{.Id}}' "$gateway_image") == "$gateway_image" ]] || fail 'ID da imagem do gateway divergente.'
 
 parse_env() {
-  local key=$1 value
-  value=$(grep -E "^${key}=" "$env_file" | tail -n 1 | cut -d= -f2- || true)
+  local key=$1 value count
+  count=$(grep -c "^${key}=" -- "$env_file" || true)
+  (( count <= 1 )) || fail "Configuração ambígua: $key ocorre mais de uma vez no arquivo de ambiente."
+  value=$(grep -E "^${key}=" "$env_file" | cut -d= -f2- || true)
   value=${value%\"}; value=${value#\"}; value=${value%\'}; value=${value#\'}
   printf '%s' "$value"
 }
 core_port=$(parse_env GATEWAY_HTTP_PORT)
 public_origin=$(parse_env PUBLIC_ORIGIN)
-[[ $core_port =~ ^[0-9]{2,5}$ ]] || fail 'GATEWAY_HTTP_PORT inválida.'
+frontend_network=$(parse_env HOMOLOGACAO_FRONTEND_NETWORK)
+backend_network=$(parse_env HOMOLOGACAO_BACKEND_NETWORK)
+expected_db_volume=$(parse_env HOMOLOGACAO_DB_VOLUME)
+expected_files_volume=$(parse_env HOMOLOGACAO_CHECKLIST_VOLUME)
+parse_env GATEWAY_IMAGE > /dev/null
+if ! [[ $core_port =~ ^[0-9]{2,5}$ ]]; then
+  fail 'GATEWAY_HTTP_PORT inválida.'
+fi
+if (( 10#$core_port < 1 || 10#$core_port > 65535 )); then
+  fail 'GATEWAY_HTTP_PORT inválida.'
+fi
+[[ -z $public_origin || $public_origin =~ ^https://[^/?#@]+$ || $public_origin =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || fail 'PUBLIC_ORIGIN inválida.'
+[[ $frontend_network =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ ]] || fail 'HOMOLOGACAO_FRONTEND_NETWORK inválida ou ausente.'
+[[ $backend_network =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ ]] || fail 'HOMOLOGACAO_BACKEND_NETWORK inválida ou ausente.'
+[[ $frontend_network != "$backend_network" ]] || fail 'As redes frontend e backend devem ser distintas.'
+[[ $expected_db_volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ ]] || fail 'HOMOLOGACAO_DB_VOLUME inválido ou ausente.'
+[[ $expected_files_volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ ]] || fail 'HOMOLOGACAO_CHECKLIST_VOLUME inválido ou ausente.'
+[[ $expected_db_volume != "$expected_files_volume" ]] || fail 'Os volumes de banco e checklists devem ser distintos.'
 
 find_service() {
   local service=$1 ids
@@ -76,6 +95,8 @@ db_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var
 files_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/var/private/driver-checklists"}}{{.Name}}{{end}}{{end}}' "$core")
 [[ $db_volume == "${project}_postgres_data" && $files_volume == "${project}_checklist_uploads" ]] ||
   fail 'Volumes ativos não correspondem aos nomes reversíveis da topologia anterior.'
+[[ $db_volume == "$expected_db_volume" && $files_volume == "$expected_files_volume" ]] ||
+  fail 'Volumes configurados divergem dos mounts ativos; transição bloqueada.'
 [[ $(docker port "$core" 80/tcp) == "127.0.0.1:$core_port" ]] || fail 'Core anterior não publica exclusivamente na porta loopback esperada.'
 [[ -z $(docker port "$db" 5432/tcp 2>/dev/null) ]] || fail 'PostgreSQL anterior publica porta no host.'
 [[ $(curl -sS --connect-timeout 5 --max-time 15 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$core_port/health") == 200 ]] ||
@@ -244,7 +265,7 @@ grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' < <(docker exec "$gateway" wget
 docker exec "$gateway" wget -qO- http://127.0.0.1:8081/pt_BR/login > /dev/null || fail 'Sonda privada de login falhou.'
 
 allowed=" $(docker inspect --format '{{.Name}}' "$core" "$db" "$gateway" | tr -d '/' | paste -sd' ' -) "
-for name in $(docker network inspect "${project}_backend" --format '{{range .Containers}}{{.Name}} {{end}}'); do
+for name in $(docker network inspect "$backend_network" --format '{{range .Containers}}{{.Name}} {{end}}'); do
   [[ $allowed == *" $name "* ]] || fail "Cliente desconhecido na rede backend: $name"
 done
 
