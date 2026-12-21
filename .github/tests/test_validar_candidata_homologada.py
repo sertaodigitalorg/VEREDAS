@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matriz local HML-T01 a HML-T26 do gate da candidata exata."""
+"""Matriz local HML-T01 a HML-T30 do gate da candidata exata."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def valid_data() -> dict:
         },
     ]
     manifest = {
-        "schema_version": 2,
+        "schema_version": 3,
         "repository": module.OFFICIAL_REPOSITORY,
         "candidate_sha": HEAD,
         "candidate_tree": TREE,
@@ -82,8 +82,21 @@ def valid_data() -> dict:
         "artifact_identity_type": "docker-image-id",
         "artifact_identity": "sha256:" + "7" * 64,
         "package_sha256": "sha256:" + "8" * 64,
-        "deployment_contract_version": 2,
+        "deployment_contract_version": 3,
         "deployment_script_sha256": "sha256:" + "9" * 64,
+        "deployment_operational_sha256": "sha256:" + "c" * 64,
+        "components": {
+            "core": {"state": "deployed", "image_id": "sha256:" + "7" * 64},
+            "gateway": {"state": "preserved", "image_id": "sha256:" + "d" * 64},
+            "postgres": {"state": "preserved", "image_id": "sha256:" + "e" * 64},
+            "pwas": {
+                name: {"state": "preserved", "image_id": "sha256:" + char * 64}
+                for name, char in (("aluno", "1"), ("motorista", "2"),
+                                   ("supervisor", "3"), ("gestor", "4"))
+            },
+        },
+        "db_volume": "municipio_postgres_data",
+        "checklist_volume": "municipio_checklist_uploads",
         "migration_versions": [
             r"DoctrineMigrations\Version20261211115830",
             r"DoctrineMigrations\Version20261214130000",
@@ -94,6 +107,8 @@ def valid_data() -> dict:
         "migrations_result": "success",
         "healthcheck_result": "success",
         "login_result": "success",
+        "gateway_result": "success",
+        "pwa_result": "preserved",
         "generated_at": "2026-12-19T12:10:00Z",
     }
     return {
@@ -176,7 +191,7 @@ class ExactCandidateGateTest(unittest.TestCase):
 
     def test_hml_t11_invalid_manifest_blocks(self):
         data = valid_data()
-        data["manifest"]["schema_version"] = 3
+        data["manifest"]["schema_version"] = 4
         self.assert_blocked(data)
         data = valid_data()
         del data["manifest"]["package_sha256"]
@@ -323,6 +338,43 @@ class ExactCandidateGateTest(unittest.TestCase):
                 data = valid_data()
                 data["manifest"]["migration_versions"] = versions
                 self.assert_blocked(data)
+
+    def test_hml_t27_operational_identity_must_match_candidate(self):
+        data = valid_data()
+        summary = module.evaluate_evidence(
+            data["context"], data["runs"], data["jobs"], data["artifacts"],
+            data["manifest"], data["result_tree"], data["candidate_links"],
+            data["result_links"],
+            expected_deployment_operational_sha256="sha256:" + "c" * 64)
+        self.assertEqual(summary["deployment_operational_sha256"],
+                         "sha256:" + "c" * 64)
+        with self.assertRaises(module.GateError):
+            module.evaluate_evidence(
+                data["context"], data["runs"], data["jobs"],
+                data["artifacts"], data["manifest"], data["result_tree"],
+                data["candidate_links"], data["result_links"],
+                expected_deployment_operational_sha256="sha256:" + "0" * 64)
+
+    def test_hml_t28_component_states_are_exact(self):
+        data = valid_data()
+        data["manifest"]["components"]["pwas"]["gestor"]["state"] = "deployed"
+        self.assert_blocked(data)
+        data = valid_data()
+        data["manifest"]["components"]["core"]["image_id"] = "sha256:" + "0" * 64
+        self.assert_blocked(data)
+
+    def test_hml_t29_operational_volumes_are_distinct(self):
+        data = valid_data()
+        data["manifest"]["checklist_volume"] = data["manifest"]["db_volume"]
+        self.assert_blocked(data)
+
+    def test_hml_t30_gateway_and_pwas_must_be_preserved(self):
+        data = valid_data()
+        data["manifest"]["gateway_result"] = "failure"
+        self.assert_blocked(data)
+        data = valid_data()
+        data["manifest"]["pwa_result"] = "success"
+        self.assert_blocked(data)
 
 
 if __name__ == "__main__":
