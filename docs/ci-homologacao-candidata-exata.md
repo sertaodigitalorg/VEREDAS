@@ -53,7 +53,7 @@ checks desnecessária.
 
 ## Manifesto CD-05
 
-No contrato v3, o job recalcula o SHA-256 do `core.tar.gz` baixado
+No contrato v4, o job recalcula o SHA-256 do `core.tar.gz` baixado
 e envia pelo canal SSH restrito candidata, image ID, `package_sha256`,
 o SHA-256 esperado de `deploy/core/publicar-homologacao.sh` e o
 `deployment_operational_sha256` do conjunto operacional. Dependência ou
@@ -115,7 +115,7 @@ Ordem recomendada: PR A (CD-01/CD-02), PR B (CD-03) e depois PR C
 (CD-04/CD-05) e, depois, CD-05.1. `migrations_result: success` só é
 registrado a partir do recibo das migrations executadas no banco de
 homologação, não apenas do CI descartável. Antes da primeira publicação
-com o contrato v3, workflow e conjunto operacional instalado precisam
+com o contrato v4, workflow e conjunto operacional instalado precisam
 ser atualizados coordenadamente por procedimento autorizado; substituir
 somente o publicador não basta. Se o banco existente não tiver registro
 de migrations, a baseline precisa de adoção comprovada em procedimento

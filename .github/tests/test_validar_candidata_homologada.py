@@ -72,7 +72,7 @@ def valid_data() -> dict:
         },
     ]
     manifest = {
-        "schema_version": 3,
+        "schema_version": 4,
         "repository": module.OFFICIAL_REPOSITORY,
         "candidate_sha": HEAD,
         "candidate_tree": TREE,
@@ -82,7 +82,7 @@ def valid_data() -> dict:
         "artifact_identity_type": "docker-image-id",
         "artifact_identity": "sha256:" + "7" * 64,
         "package_sha256": "sha256:" + "8" * 64,
-        "deployment_contract_version": 3,
+        "deployment_contract_version": 4,
         "deployment_script_sha256": "sha256:" + "9" * 64,
         "deployment_operational_sha256": "sha256:" + "c" * 64,
         "components": {
@@ -90,7 +90,7 @@ def valid_data() -> dict:
             "gateway": {"state": "preserved", "image_id": "sha256:" + "d" * 64},
             "postgres": {"state": "preserved", "image_id": "sha256:" + "e" * 64},
             "pwas": {
-                name: {"state": "preserved", "image_id": "sha256:" + char * 64}
+                name: {"state": "deployed" if name == "gestor" else "preserved", "image_id": "sha256:" + char * 64}
                 for name, char in (("aluno", "1"), ("motorista", "2"),
                                    ("supervisor", "3"), ("gestor", "4"))
             },
@@ -108,7 +108,8 @@ def valid_data() -> dict:
         "healthcheck_result": "success",
         "login_result": "success",
         "gateway_result": "success",
-        "pwa_result": "preserved",
+        "pwa_result": "manager-deployed",
+        "manager_image_id": "sha256:" + "4" * 64,
         "generated_at": "2026-12-19T12:10:00Z",
     }
     return {
@@ -191,7 +192,7 @@ class ExactCandidateGateTest(unittest.TestCase):
 
     def test_hml_t11_invalid_manifest_blocks(self):
         data = valid_data()
-        data["manifest"]["schema_version"] = 4
+        data["manifest"]["schema_version"] = 5
         self.assert_blocked(data)
         data = valid_data()
         del data["manifest"]["package_sha256"]
@@ -357,7 +358,7 @@ class ExactCandidateGateTest(unittest.TestCase):
 
     def test_hml_t28_component_states_are_exact(self):
         data = valid_data()
-        data["manifest"]["components"]["pwas"]["gestor"]["state"] = "deployed"
+        data["manifest"]["components"]["pwas"]["gestor"]["state"] = "preserved"
         self.assert_blocked(data)
         data = valid_data()
         data["manifest"]["components"]["core"]["image_id"] = "sha256:" + "0" * 64

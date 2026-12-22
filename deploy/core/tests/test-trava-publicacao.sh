@@ -58,6 +58,7 @@ chmod 700 "$install"/*.sh "$install/fake-bin/docker" "$install/fake-bin/jq"
 
 release=1111111111111111111111111111111111111111
 image_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+manager_image_id=$image_id
 package=$directory/package
 printf 'imagem sintetica\n' > "$package"
 package_sha="sha256:$(sha256sum "$package" | awk '{print $1}')"
@@ -66,7 +67,7 @@ operational_sha=$(bash "$install/identidade-operacional.sh" digest)
 export TEST_IMAGE_ID=$image_id TEST_STARTED=$directory/started TEST_RELEASE=$directory/release
 
 {
-  printf '%s %s %s %s %s\n' "$release" "$image_id" "$package_sha" "$script_sha" "$operational_sha"
+  printf '%s %s %s %s %s %s\n' "$release" "$image_id" "$manager_image_id" "$package_sha" "$script_sha" "$operational_sha"
   cat "$package"
 } | PATH="$install/fake-bin:$PATH" bash "$install/publicar-homologacao.sh" > "$directory/output" 2>&1 &
 process=$!
