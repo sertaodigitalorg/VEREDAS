@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-deployment_contract_version=3
+deployment_contract_version=4
 
 fail() { echo "$*" >&2; exit 1; }
 
@@ -94,11 +94,12 @@ if [[ ! $deployment_script_sha256 =~ ^sha256:[0-9a-f]{64}$ ||
     exit 1
 fi
 
-# O v3 preserva os quatro campos do v2 e acrescenta a identidade determinística
-# do conjunto operacional. O restante de stdin é o pacote docker save comprimido.
-IFS=' ' read -r release image_id package_sha256 expected_script_sha256 expected_operational_sha256 extra
+# O v4 acrescenta ao v3 a identidade da imagem do Portal do Gestor. O restante
+# de stdin contém as imagens do Core e do Gestor em um único docker save.
+IFS=' ' read -r release image_id manager_image_id package_sha256 expected_script_sha256 expected_operational_sha256 extra
 if [[ ! $release =~ ^[0-9a-f]{40}$ ||
       ! $image_id =~ ^sha256:[0-9a-f]{64}$ ||
+      ! $manager_image_id =~ ^sha256:[0-9a-f]{64}$ ||
       ! $package_sha256 =~ ^sha256:[0-9a-f]{64}$ ||
       ! $expected_script_sha256 =~ ^sha256:[0-9a-f]{64}$ ||
       ! $expected_operational_sha256 =~ ^sha256:[0-9a-f]{64}$ || -n $extra ]]; then
@@ -126,9 +127,14 @@ actual_package_sha256="sha256:$(sha256sum -- "$package_file" | awk '{print $1}')
 }
 
 candidate="veredas-core-homologacao:$release"
+manager_candidate="veredas-pwa-gestor:$release"
 docker image load --quiet < "$package_file" >&2
 [[ $(docker image inspect --format '{{.Id}}' "$candidate") == "$image_id" ]] || {
     echo 'A imagem carregada difere da imagem validada no CI.' >&2
+    exit 1
+}
+[[ $(docker image inspect --format '{{.Id}}' "$manager_candidate") == "$manager_image_id" ]] || {
+    echo 'A imagem do Portal do Gestor difere da imagem validada no CI.' >&2
     exit 1
 }
 
@@ -185,6 +191,18 @@ for service in aluno motorista supervisor gestor; do
     [[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || { echo "PWA $service indisponível." >&2; exit 1; }
     pwa_ids[$service]=$(docker inspect --format '{{.Image}}' "$container")
 done
+previous_manager_image=${pwa_ids[gestor]}
+export PWA_GESTOR_IMAGE=$manager_candidate
+if ! "${pwa[@]}" up -d --no-deps --wait --wait-timeout 120 gestor >&2; then
+    PWA_GESTOR_IMAGE=$previous_manager_image "${pwa[@]}" up -d --no-deps --wait --wait-timeout 120 gestor >&2 || true
+    fail 'O Portal do Gestor validado não ficou saudável; imagem anterior restaurada.'
+fi
+manager_container=$("${pwa[@]}" ps -q gestor)
+[[ -n $manager_container && $(docker inspect --format '{{.Image}}' "$manager_container") == "$manager_image_id" ]] || {
+    PWA_GESTOR_IMAGE=$previous_manager_image "${pwa[@]}" up -d --no-deps --wait --wait-timeout 120 gestor >&2 || true
+    fail 'O Portal do Gestor ativo diverge da imagem validada; imagem anterior restaurada.'
+}
+pwa_ids[gestor]=$manager_image_id
 
 gateway_image_id=$(docker inspect --format '{{.Image}}' "$gateway_container")
 postgres_image_id=$(docker inspect --format '{{.Image}}' "$db_container")
@@ -203,21 +221,22 @@ if ! components_json=$(jq -cn \
     --arg postgres "$postgres_image_id" \
     --arg aluno "${pwa_ids[aluno]}" --arg motorista "${pwa_ids[motorista]}" \
     --arg supervisor "${pwa_ids[supervisor]}" --arg gestor "${pwa_ids[gestor]}" \
-    '{core:{state:"deployed",image_id:$core},gateway:{state:"preserved",image_id:$gateway},postgres:{state:"preserved",image_id:$postgres},pwas:{aluno:{state:"preserved",image_id:$aluno},motorista:{state:"preserved",image_id:$motorista},supervisor:{state:"preserved",image_id:$supervisor},gestor:{state:"preserved",image_id:$gestor}}}'); then
+    '{core:{state:"deployed",image_id:$core},gateway:{state:"preserved",image_id:$gateway},postgres:{state:"preserved",image_id:$postgres},pwas:{aluno:{state:"preserved",image_id:$aluno},motorista:{state:"preserved",image_id:$motorista},supervisor:{state:"preserved",image_id:$supervisor},gestor:{state:"deployed",image_id:$gestor}}}'); then
     echo 'A publicação foi ativada e liberada, mas a emissão do recibo v3 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
     exit 1
 fi
 
 if ! receipt_json=$(jq -cn \
     --arg status success --arg release "$release" --arg image_id "$image_id" \
+    --arg manager_image_id "$manager_image_id" \
     --arg package_sha256 "$package_sha256" --argjson deployment_contract_version "$deployment_contract_version" \
     --arg deployment_script_sha256 "$deployment_script_sha256" \
     --arg deployment_operational_sha256 "$deployment_operational_sha256" \
     --arg migrations_result success --argjson migration_versions "$migration_versions_json" \
     --arg healthcheck_result success --arg login_result success --arg gateway_result success \
-    --arg pwa_result preserved --arg db_volume "$db_volume" --arg checklist_volume "$checklist_volume" \
+    --arg pwa_result manager-deployed --arg db_volume "$db_volume" --arg checklist_volume "$checklist_volume" \
     --argjson components "$components_json" \
-    '{status:$status,release:$release,image_id:$image_id,package_sha256:$package_sha256,deployment_contract_version:$deployment_contract_version,deployment_script_sha256:$deployment_script_sha256,deployment_operational_sha256:$deployment_operational_sha256,migrations_result:$migrations_result,migration_versions:$migration_versions,healthcheck_result:$healthcheck_result,login_result:$login_result,gateway_result:$gateway_result,pwa_result:$pwa_result,db_volume:$db_volume,checklist_volume:$checklist_volume,components:$components}'); then
+    '{status:$status,release:$release,image_id:$image_id,manager_image_id:$manager_image_id,package_sha256:$package_sha256,deployment_contract_version:$deployment_contract_version,deployment_script_sha256:$deployment_script_sha256,deployment_operational_sha256:$deployment_operational_sha256,migrations_result:$migrations_result,migration_versions:$migration_versions,healthcheck_result:$healthcheck_result,login_result:$login_result,gateway_result:$gateway_result,pwa_result:$pwa_result,db_volume:$db_volume,checklist_volume:$checklist_volume,components:$components}'); then
     echo 'A publicação foi ativada e liberada, mas a emissão do recibo v3 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
     exit 1
 fi

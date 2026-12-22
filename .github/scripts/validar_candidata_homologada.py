@@ -42,6 +42,7 @@ MANIFEST_FIELDS = {
     "run_attempt",
     "artifact_identity_type",
     "artifact_identity",
+    "manager_image_id",
     "package_sha256",
     "deployment_contract_version",
     "deployment_script_sha256",
@@ -179,7 +180,7 @@ def validate_manifest(manifest: object, run: dict, candidate_sha: str,
     require(isinstance(manifest, dict), "manifesto ausente ou invalido")
     require(set(manifest) == MANIFEST_FIELDS,
             "manifesto com campos ausentes ou inesperados")
-    require(type(manifest["schema_version"]) is int and manifest["schema_version"] == 3,
+    require(type(manifest["schema_version"]) is int and manifest["schema_version"] == 4,
             "schema_version do manifesto nao suportada")
     require(manifest["repository"] == OFFICIAL_REPOSITORY,
             "manifesto de outro repositorio")
@@ -204,8 +205,11 @@ def validate_manifest(manifest: object, run: dict, candidate_sha: str,
             and bool(DIGEST_RE.fullmatch(manifest["package_sha256"])),
             "checksum do pacote invalido")
     require(type(manifest["deployment_contract_version"]) is int
-            and manifest["deployment_contract_version"] == 3,
+            and manifest["deployment_contract_version"] == 4,
             "contrato de implantacao nao suportado")
+    require(isinstance(manifest["manager_image_id"], str)
+            and bool(DIGEST_RE.fullmatch(manifest["manager_image_id"])),
+            "identidade da imagem do Gestor invalida")
     require(isinstance(manifest["deployment_script_sha256"], str)
             and bool(DIGEST_RE.fullmatch(manifest["deployment_script_sha256"])),
             "identidade do script de implantacao invalida")
@@ -237,12 +241,15 @@ def validate_manifest(manifest: object, run: dict, candidate_sha: str,
     pwas = components["pwas"]
     require(isinstance(pwas, dict)
             and set(pwas) == {"aluno", "motorista", "supervisor", "gestor"},
-            "PWAs preservados invalidos")
+            "PWAs implantados invalidos")
     for name, component in pwas.items():
+        expected_state = "deployed" if name == "gestor" else "preserved"
         require(isinstance(component, dict)
-                and component.get("state") == "preserved"
+                and component.get("state") == expected_state
                 and bool(DIGEST_RE.fullmatch(str(component.get("image_id", "")))),
-                f"PWA preservado invalido: {name}")
+                f"PWA implantado invalido: {name}")
+    require(pwas["gestor"]["image_id"] == manifest["manager_image_id"],
+            "imagem do Gestor implantada diverge da candidata")
     versions = manifest["migration_versions"]
     require(isinstance(versions, list) and bool(versions)
             and len(versions) == len(set(versions))
@@ -253,7 +260,8 @@ def validate_manifest(manifest: object, run: dict, candidate_sha: str,
     for field in ("build_result", "deployment_result", "migrations_result",
                   "healthcheck_result", "login_result", "gateway_result"):
         require(manifest[field] == "success", f"{field} nao aprovado")
-    require(manifest["pwa_result"] == "preserved", "PWAs nao preservados")
+    require(manifest["pwa_result"] == "manager-deployed",
+            "Portal do Gestor nao implantado")
     generated_at = manifest["generated_at"]
     require(isinstance(generated_at, str) and generated_at.endswith("Z"),
             "generated_at invalido")

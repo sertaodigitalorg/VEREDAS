@@ -38,7 +38,13 @@ if [[ ${1:-} == inspect ]]; then
         aluno-container) echo "sha256:$(printf '3%.0s' {1..64})" ;;
         motorista-container) echo "sha256:$(printf '4%.0s' {1..64})" ;;
         supervisor-container) echo "sha256:$(printf '5%.0s' {1..64})" ;;
-        gestor-container) echo "sha256:$(printf '6%.0s' {1..64})" ;;
+        gestor-container)
+            if [[ ${PWA_GESTOR_IMAGE:-} == veredas-pwa-gestor:* ]]; then
+                echo "$EXPECTED_IMAGE_ID"
+            else
+                echo "sha256:$(printf '6%.0s' {1..64})"
+            fi
+            ;;
         *) exit 1 ;;
     esac
     exit 0
@@ -76,7 +82,7 @@ if "core" in values:
         "core": {"state": "deployed", "image_id": values["core"]},
         "gateway": {"state": "preserved", "image_id": values["gateway"]},
         "postgres": {"state": "preserved", "image_id": values["postgres"]},
-        "pwas": {name: {"state": "preserved", "image_id": values[name]}
+        "pwas": {name: {"state": "deployed" if name == "gestor" else "preserved", "image_id": values[name]}
                  for name in ("aluno", "motorista", "supervisor", "gestor")},
     }
 else:
@@ -88,8 +94,9 @@ chmod +x "$mock_bin/jq"
 
 release=$(printf 'a%.0s' {1..40})
 image_id="sha256:$(printf 'b%.0s' {1..64})"
+manager_image_id=$image_id
 package=$tmp/core.tar.gz
-printf 'pacote sintetico v3\n' > "$package"
+printf 'pacote sintetico v4\n' > "$package"
 package_sha="sha256:$(sha256sum "$package" | awk '{print $1}')"
 
 fail() { echo "FALHA: $*" >&2; cat "$case_dir/stderr" >&2 || true; cat "$case_dir/receipt" >&2 || true; exit 1; }
@@ -141,7 +148,7 @@ ENV
     script_sha="sha256:$(sha256sum "$deploy/publicar-homologacao.sh" | awk '{print $1}')"
     operational_sha=$(bash "$deploy/identidade-operacional.sh" digest)
     package_arg=$package_sha script_arg=$script_sha operational_arg=$operational_sha
-    header_fields=5
+    header_fields=6
 }
 
 run_case() {
@@ -149,7 +156,7 @@ run_case() {
     if [[ $header_fields == 4 ]]; then
         printf '%s %s %s %s\n' "$release" "$image_id" "$package_arg" "$script_arg" > "$input"
     else
-        printf '%s %s %s %s %s\n' "$release" "$image_id" "$package_arg" "$script_arg" "$operational_arg" > "$input"
+        printf '%s %s %s %s %s %s\n' "$release" "$image_id" "$manager_image_id" "$package_arg" "$script_arg" "$operational_arg" > "$input"
     fi
     cat "$package" >> "$input"
     set +e
@@ -175,20 +182,20 @@ make_restricted_bin() {
 setup_case sucesso
 run_case
 [[ $status == 0 ]] || fail 'publicação válida deveria concluir'
-python3 - "$case_dir/receipt" "$release" "$image_id" "$operational_sha" <<'PY' || fail 'recibo v3 inválido'
+python3 - "$case_dir/receipt" "$release" "$image_id" "$operational_sha" <<'PY' || fail 'recibo v4 inválido'
 import json, sys
 receipt = json.load(open(sys.argv[1], encoding="utf-8"))
 assert receipt["status"] == "success" and receipt["release"] == sys.argv[2]
-assert receipt["image_id"] == sys.argv[3] and receipt["deployment_contract_version"] == 3
+assert receipt["image_id"] == sys.argv[3] and receipt["deployment_contract_version"] == 4
 assert receipt["deployment_operational_sha256"] == sys.argv[4]
-assert receipt["gateway_result"] == "success" and receipt["pwa_result"] == "preserved"
+assert receipt["gateway_result"] == "success" and receipt["pwa_result"] == "manager-deployed"
 assert receipt["db_volume"] == "municipio_postgres_data"
 assert receipt["components"]["core"]["state"] == "deployed"
-assert all(value["state"] == "preserved" for value in receipt["components"]["pwas"].values())
+assert all(value["state"] == ("deployed" if name == "gestor" else "preserved") for name, value in receipt["components"]["pwas"].items())
 PY
-echo 'PASS contrato v3 e recibo estruturado'
+echo 'PASS contrato v4 e recibo estruturado'
 
-setup_case protocolo-v2
+setup_case protocolo-v3
 header_fields=4
 run_case
 [[ $status != 0 && ! -s $MOCK_LOG && ! -s $case_dir/receipt ]] || fail 'protocolo v2 deveria falhar antes do Docker'

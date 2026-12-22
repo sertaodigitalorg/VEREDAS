@@ -71,7 +71,9 @@ cleanup() {
       docker volume rm "$sentinel" > /dev/null || result=1
     fi
   fi
-  docker image rm "veredas-core-homologacao:$release1" "veredas-core-homologacao:$release2" "veredas-core-homologacao:$release3" "veredas-core-homologacao:$release4" "veredas-test-core:$project-anterior" "veredas-test-core:$project-baseline-versao" "veredas-test-core:$project-baseline-hash" > /dev/null 2>&1 || true
+  docker image rm "veredas-core-homologacao:$release1" "veredas-core-homologacao:$release2" "veredas-core-homologacao:$release3" "veredas-core-homologacao:$release4" \
+    "veredas-pwa-gestor:$release1" "veredas-pwa-gestor:$release2" "veredas-pwa-gestor:$release3" "veredas-pwa-gestor:$release4" \
+    "veredas-test-core:$project-anterior" "veredas-test-core:$project-baseline-versao" "veredas-test-core:$project-baseline-hash" > /dev/null 2>&1 || true
   rm -rf "$directory"
   trap - EXIT
   exit "$result"
@@ -168,13 +170,15 @@ compose() { docker compose --project-name "$project" --env-file "$install/homolo
 wait_url() { local url=$1 code=; for _ in $(seq 1 60); do code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || true); [[ $code == 200 ]] && return 0; sleep 2; done; echo "Sem resposta 200 em $url" >&2; return 1; }
 db_count() { docker exec "$(compose ps -q db)" psql -X -w -U veredas -d veredas -tAc "$1"; }
 publish() {
-  local release=$1 image_id=$2 package package_sha script_sha operational_sha
+  local release=$1 image_id=$2 package package_sha script_sha operational_sha manager_image_id
+  docker tag nginx:1.27-alpine "veredas-pwa-gestor:$release"
+  manager_image_id=$(docker image inspect --format '{{.Id}}' "veredas-pwa-gestor:$release")
   package=$directory/$release.tar
-  docker save "veredas-core-homologacao:$release" > "$package"
+  docker save "veredas-core-homologacao:$release" "veredas-pwa-gestor:$release" > "$package"
   package_sha="sha256:$(sha256sum "$package" | awk '{print $1}')"
   script_sha="sha256:$(sha256sum "$install/publicar-homologacao.sh" | awk '{print $1}')"
   operational_sha=$(bash "$install/identidade-operacional.sh" digest)
-  { printf '%s %s %s %s %s\n' "$release" "$image_id" "$package_sha" "$script_sha" "$operational_sha"; cat "$package"; } |
+  { printf '%s %s %s %s %s %s\n' "$release" "$image_id" "$manager_image_id" "$package_sha" "$script_sha" "$operational_sha"; cat "$package"; } |
     bash "$install/publicar-homologacao.sh" > "$directory/receipt-$release.json"
 }
 assert_sentinel_preserved() {
@@ -254,12 +258,12 @@ assert_sentinel_preserved
 publish "$release2" "$normal_id"
 grep -q "image=$normal_id" "$state/current"
 grep -Fq '"status":"success"' "$directory/receipt-$release2.json"
-grep -Fq '"deployment_contract_version":3' "$directory/receipt-$release2.json"
+grep -Fq '"deployment_contract_version":4' "$directory/receipt-$release2.json"
 grep -Fq '"release":"'$release2'"' "$directory/receipt-$release2.json"
 grep -Fq '"db_volume":"'$db_volume'"' "$directory/receipt-$release2.json"
 grep -Fq '"checklist_volume":"'$files_volume'"' "$directory/receipt-$release2.json"
 grep -Fq '"gateway_result":"success"' "$directory/receipt-$release2.json"
-grep -Fq '"pwa_result":"preserved"' "$directory/receipt-$release2.json"
+grep -Fq '"pwa_result":"manager-deployed"' "$directory/receipt-$release2.json"
 [[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Publicacao normal alterou migracoes.' >&2; exit 1; }
 wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"

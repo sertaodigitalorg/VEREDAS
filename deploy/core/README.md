@@ -1,6 +1,6 @@
 # Primeira publicação do Core
 
-> Arquitetura reconciliada: consulte `docs/arquitetura/implantacao-hub.md` e ADR-0004. O publicador oficial é transacional e usa contrato v3; o script v2 isolado não representa a implantação completa.
+> Arquitetura reconciliada: consulte `docs/arquitetura/implantacao-hub.md` e ADR-0004. O publicador oficial é transacional e usa contrato v4; versões anteriores não representam a implantação completa.
 
 ## Entrada operacional reconciliada
 
