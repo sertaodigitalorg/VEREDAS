@@ -44,7 +44,8 @@ O vinculo recomendado entre eles e por `git submodule`, nao por fork.
 - a documentacao compartilhada do workspace fica centralizada diretamente em `docs/`, sem indices intermediarios
 - arquitetura integrada do workspace: [docs/arquitetura-geral.md](docs/arquitetura-geral.md)
 - operacao integrada das stacks: [docs/operacao.md](docs/operacao.md)
-- manual do usuario geral: [docs/manual-usuario.md](docs/manual-usuario.md)
+- [Manual do Usuário (referência oficial)](docs/manual-usuario.md)
+- [Guia de uso do VEREDAS (Markdown)](docs/guia-uso-veredas.md)
 - manual do operador funcional: [docs/manual-operador-funcional.md](docs/manual-operador-funcional.md)
 - manual de suporte tecnico: [docs/manual-suporte-tecnico.md](docs/manual-suporte-tecnico.md)
 - matriz de implantacao tecnica: [docs/matriz-implantacao-tecnica.md](docs/matriz-implantacao-tecnica.md)
