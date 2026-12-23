@@ -7,11 +7,13 @@ base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 actions="$base/operacoes-homologacao.sh"
 release=${1:-}
 image=${2:-}
-state=${3:-}
+manager_image=${3:-}
+state=${4:-}
 
-if [[ $# != 3 || ! $release =~ ^[0-9a-f]{40}$ ||
-      ! $image =~ ^sha256:[0-9a-f]{64}$ || $state != /* ]]; then
-    echo 'Uso: orquestrar-homologacao.sh REVISAO IMAGE_ID DIRETORIO_DE_ESTADO' >&2
+if [[ $# != 4 || ! $release =~ ^[0-9a-f]{40}$ ||
+      ! $image =~ ^sha256:[0-9a-f]{64}$ ||
+      ! $manager_image =~ ^sha256:[0-9a-f]{64}$ || $state != /* ]]; then
+    echo 'Uso: orquestrar-homologacao.sh REVISAO IMAGE_ID MANAGER_IMAGE_ID DIRETORIO_DE_ESTADO' >&2
     exit 2
 fi
 if [[ ! -d $state || -L $state || $(realpath -e -- "$state") != "$state" ||
@@ -64,7 +66,7 @@ finish() {
 
 run() {
     phase "$1" || return 1
-    "$actions" "$1" "$release" "$image" "$state"
+    "$actions" "$1" "$release" "$image" "$manager_image" "$state"
 }
 
 recover() {

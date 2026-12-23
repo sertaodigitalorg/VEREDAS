@@ -1,10 +1,10 @@
 # CD-04 e CD-05 — Homologação da candidata exata e proveniência
 
-## Contrato e manifesto v3
+## Contrato e manifesto v4
 
-O schema 3 preserva candidata, árvore, gitlinks, tentativa, image ID, pacote, script, migrations e resultados v2 e acrescenta `deployment_operational_sha256`, `components`, `db_volume`, `checklist_volume`, `gateway_result` e `pwa_result`.
+O schema 4 preserva candidata, árvore, gitlinks, tentativa, image ID do Core, pacote, script, migrations e resultados anteriores e acrescenta `manager_image_id`, `deployment_operational_sha256`, `components`, `db_volume`, `checklist_volume`, `gateway_result` e `pwa_result`. O protocolo de publicação tem exatamente seis campos: `release image_id manager_image_id package_sha256 deployment_script_sha256 deployment_operational_sha256`. Não há contrato v5.
 
-O gate recalcula a identidade operacional diretamente dos blobs da candidata. Manifestos v1/v2, identidade divergente, volumes iguais/inválidos, Core não implantado, ou Gateway/PostgreSQL/PWAs declarados incorretamente são rejeitados. O workflow mantém artefatos por tentativa e permissões mínimas; nenhum check foi adicionado aos Rulesets.
+O gate recalcula a identidade operacional diretamente dos blobs da candidata. Manifestos anteriores ao schema 4, identidade divergente, volumes iguais/inválidos, Core ou Portal do Gestor não implantados, `manager_image_id` divergente de `components.pwas.gestor.image_id`, ou Gateway/PostgreSQL/PWAs Aluno, Motorista e Supervisor declarados incorretamente são rejeitados. Core e Gestor são `deployed`; os demais componentes são `preserved`, sempre com image IDs observados. O workflow mantém artefatos por tentativa e permissões mínimas; nenhum check foi adicionado aos Rulesets.
 
 ## Objetivo
 
@@ -54,16 +54,16 @@ checks desnecessária.
 ## Manifesto CD-05
 
 No contrato v4, o job recalcula o SHA-256 do `core.tar.gz` baixado
-e envia pelo canal SSH restrito candidata, image ID, `package_sha256`,
+e envia pelo canal SSH restrito candidata, image IDs do Core e do Portal do Gestor, `package_sha256`,
 o SHA-256 esperado de `deploy/core/publicar-homologacao.sh` e o
 `deployment_operational_sha256` do conjunto operacional. Dependência ou
-configuração ausente ou ambígua, cópia instalada divergente e protocolo
-v1/v2 falham antes de carregar a imagem ou alterar o ambiente. O
+configuração ausente ou ambígua, cópia instalada divergente e protocolos
+anteriores ao v4 falham antes de carregar as imagens ou alterar o ambiente. O
 publicador confere o checksum do pacote antes do `docker load`, confere
-o image ID e executa a transação `preparar → bloquear → parar → backup
+os image IDs do Core e do Gestor e executa a transação `preparar → bloquear → parar → backup
 → validar_backup → simular → migrar → registrar → ativar → testar →
 liberar`, com backup frio validado, clone isolado, ledger de migrations,
-schema, imagem efetiva, `/health`, login, Gateway e PWAs preservados.
+schema, imagens efetivas, `/health`, login, Gateway, rota e marcador funcional do Gestor e demais PWAs preservados. O Gestor é ativado e validado ainda com o Gateway fechado; `PWA_GESTOR_IMAGE`, volumes resultantes e `publicacao-state/current` são persistidos antes da liberação. O publicador não recria o Gestor depois da transação: apenas confere container, `current` e ambiente persistente antes do recibo.
 Somente após a liberação emite, em stdout, um único recibo JSON; logs
 operacionais vão para stderr. Se a serialização do recibo falhar após a
 ativação, nenhum recibo parcial ou manifesto de sucesso é produzido e a
@@ -73,14 +73,14 @@ operacional, componentes, volumes, versões e resultados do recibo antes
 de gerar o manifesto.
 
 Após o recibo válido, o job `Publicar no iContainer` gera
-`homologacao-manifesto.json` (schema v3) e o publica como artefato nativo
+`homologacao-manifesto.json` (schema 4) e o publica como artefato nativo
 `homologacao-manifesto-<candidate_sha>-attempt-<n>` do próprio run.
 Além de candidata, árvore, gitlinks, run, tentativa, imagem e pacote, o
 manifesto registra `deployment_contract_version`,
 `deployment_script_sha256`, `deployment_operational_sha256`,
-`components`, `db_volume`, `checklist_volume`, `migration_versions` e
+`manager_image_id`, `components`, `db_volume`, `checklist_volume`, `migration_versions` e
 os resultados derivados do recibo, incluindo `login_result`,
-`gateway_result` e `pwa_result`. Manifestos v1/v2, sem essa evidência,
+`gateway_result` e `pwa_result`. Manifestos anteriores ao schema 4, sem essa evidência,
 são rejeitados pelo gate. Não contém segredos.
 
 Identidades distintas não são confundidas:
@@ -125,6 +125,14 @@ identidade operacional do manifesto contra os blobs da candidata. O
 gate é responsabilidade específica do Hub e não exige
 build ou homologação de hardware Edge.
 
+O validador schema 4 ainda não está adotado nas bases protegidas
+`integration` e `main`; portanto, a candidata não pode aprovar a si mesma.
+A adoção deve chegar à base protegida por mudança revisada antes de o gate
+ser exigido para promovê-la. O `pull_request_target` deve continuar
+executando somente código confiável da base, buscando o head apenas como
+objetos Git para comparação de árvores e gitlinks, sem checkout nem
+execução de código do contribuinte com credenciais privilegiadas.
+
 Nenhum Ruleset é alterado nesta etapa. Somente após propagação
 controlada pelas branches protegidas, homologação real da candidata
 corrigida e comprovação do check em PR real deve ser solicitada
@@ -140,7 +148,10 @@ A matriz local HML-T01 a HML-T30 está em
 contrato de implantação, incluindo dependência ausente no preflight e
 falha de serialização após a ativação sem recibo falso, estão em
 `deploy/core/tests/test-publicar-homologacao.sh`; a prova transacional
-descartável está em `deploy/core/tests/test-publicacao-homologacao.sh`.
-Testes locais com fixtures não são homologação real do GitHub. Este PR
-não faz merge, promoção, alteração de Rulesets, deploy, release ou
-acesso à VPS.
+descartável, com primeira adoção de `current` legado, falhas, recuperação
+e publicações consecutivas com image IDs distintos de Core e Gestor, está
+em `deploy/core/tests/test-publicacao-homologacao.sh`. O teste de origens
+PWA (`deploy/core/tests/test-origens-pwa.sh`) integra o workflow
+CD-04/CD-05. Testes locais com fixtures não são homologação real do
+GitHub. Este PR não faz merge, promoção, alteração de Rulesets, deploy,
+release ou acesso à VPS.

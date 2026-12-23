@@ -1,6 +1,6 @@
 # Primeira publicação do Core
 
-> Arquitetura reconciliada: consulte `docs/arquitetura/implantacao-hub.md` e ADR-0004. O publicador oficial é transacional e usa contrato v4; versões anteriores não representam a implantação completa.
+> Arquitetura reconciliada: consulte `docs/arquitetura/implantacao-hub.md` e o ADR-0005. O ADR-0004 permanece como histórico do contrato v3. O publicador oficial é transacional e usa contrato v4; versões anteriores não representam a implantação completa.
 
 ## Entrada operacional reconciliada
 
@@ -10,7 +10,7 @@
 - gere `bash identidade-operacional.sh manifest` e `bash identidade-operacional.sh digest` para revisar a identidade do conjunto;
 - execute `make test-deploy-contract` e `make test-deploy-integration` na raiz.
 
-O protocolo aceito é `release image_id package_sha256 deployment_script_sha256 deployment_operational_sha256`. v1/v2 são rejeitados antes do Docker. A transição deve atualizar conjunto instalado e workflow coordenadamente; não substitua apenas um script.
+O protocolo aceito tem exatamente seis campos: `release image_id manager_image_id package_sha256 deployment_script_sha256 deployment_operational_sha256`. Protocolos anteriores ao v4 são rejeitados antes de carregar as imagens ou alterar o ambiente. Core e Portal do Gestor participam da mesma transação, ainda com o Gateway fechado; `PWA_GESTOR_IMAGE` e `publicacao-state/current` registram a identidade consolidada do Gestor antes da liberação. A transição deve atualizar conjunto instalado e workflow coordenadamente; não substitua apenas um script.
 
 Este perfil entrega a plataforma central — Core e painel administrativo com PostgreSQL privado — sem dependência operacional do VEREDAS-Edge. A VM usa o Nginx no host para HTTPS. As PWAs pertencem à frente central e possuem ciclo próprio de publicação; o Edge é a plataforma embarcada, com build, instalação, homologação, versionamento e distribuição independentes. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada. Veja a [VEREDAS-HUB-ADR-0003](../../docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](../../docs/tdg-04-registro-separacao-edge.md).
 
