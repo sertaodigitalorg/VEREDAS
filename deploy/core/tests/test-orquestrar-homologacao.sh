@@ -8,6 +8,7 @@ controller="$directory/orquestrar-homologacao.sh"
 actions="$directory/operacoes-homologacao.sh"
 release=0123456789012345678901234567890123456789
 image=sha256:0123456789012345678901234567890123456789012345678901234567890123
+manager_image=sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 
 cleanup() {
     local result=$?
@@ -27,7 +28,8 @@ cat > "$actions" <<'ACTIONS'
 #!/usr/bin/env bash
 set -euo pipefail
 step=$1
-state=$4
+state=$5
+[[ $4 =~ ^sha256:[0-9a-f]{64}$ ]]
 printf '%s\n' "$step" >> "$state/log"
 if [[ $step != preparar && $step != bloquear && $step != liberar ]]; then
     [[ $(<"$state/gate") == blocked ]]
@@ -61,7 +63,7 @@ check_log() {
 run_case() {
     local failure=$1 expected=$2 expected_status=$3 status=0
     reset_state
-    TEST_FAIL_AT="$failure" bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1 || status=$?
+    TEST_FAIL_AT="$failure" bash "$controller" "$release" "$image" "$manager_image" "$state" > /dev/null 2>&1 || status=$?
     [[ $status == "$expected_status" ]] || { echo "Código inesperado: $status." >&2; exit 1; }
     check_log "$expected"
 }
@@ -93,7 +95,7 @@ run_case testar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,re
 
 reset_state
 status=0
-TEST_FAIL_AT=migrar TEST_FAIL_RECOVERY=yes bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1 || status=$?
+TEST_FAIL_AT=migrar TEST_FAIL_RECOVERY=yes bash "$controller" "$release" "$image" "$manager_image" "$state" > /dev/null 2>&1 || status=$?
 [[ $status == 1 && $(<"$state/gate") == blocked && -d $state/active ]]
 check_log 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,recuperar_migracao_falha'
 
@@ -102,7 +104,7 @@ run_case liberar 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,r
 
 run_case liberar_depois 'preparar,bloquear,parar,backup,validar_backup,simular,migrar,registrar,ativar,testar,liberar' 1
 [[ $(<"$state/gate") == open && -d $state/active ]]
-if bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1; then
+if bash "$controller" "$release" "$image" "$manager_image" "$state" > /dev/null 2>&1; then
     echo 'Transação interrompida deveria bloquear outra publicação.' >&2
     exit 1
 fi
@@ -112,7 +114,7 @@ reset_state
 mkdir -- "$state/active"
 printf 'migrar\n' > "$state/active/phase"
 printf blocked > "$state/gate"
-if bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1; then
+if bash "$controller" "$release" "$image" "$manager_image" "$state" > /dev/null 2>&1; then
     echo 'Transação interrompida deveria bloquear outra publicação.' >&2
     exit 1
 fi
@@ -121,7 +123,7 @@ fi
 reset_state
 chmod 722 "$actions"
 status=0
-bash "$controller" "$release" "$image" "$state" > /dev/null 2>&1 || status=$?
+bash "$controller" "$release" "$image" "$manager_image" "$state" > /dev/null 2>&1 || status=$?
 chmod 700 "$actions"
 [[ $status != 0 && ! -e $state/log ]] || { echo 'Operações inseguras deveriam ser recusadas.' >&2; exit 1; }
 echo 'Sequência, recuperação, abertura incerta e transação pendente verificadas com operações simuladas.'

@@ -13,7 +13,13 @@ set -euo pipefail
 printf 'docker %s\n' "$*" >> "$MOCK_LOG"
 if [[ ${1:-} == image && ${2:-} == load ]]; then cat >/dev/null; exit 0; fi
 if [[ ${1:-} == image && ${2:-} == inspect ]]; then
-    [[ ${MOCK_IMAGE_DIVERGES:-0} == 0 ]] && echo "$EXPECTED_IMAGE_ID" || echo "sha256:$(printf '0%.0s' {1..64})"
+    if [[ ${MOCK_IMAGE_DIVERGES:-0} != 0 ]]; then
+        echo "sha256:$(printf '0%.0s' {1..64})"
+    elif [[ ${@: -1} == veredas-pwa-gestor:* ]]; then
+        echo "$EXPECTED_MANAGER_IMAGE_ID"
+    else
+        echo "$EXPECTED_IMAGE_ID"
+    fi
     exit 0
 fi
 if [[ ${1:-} == compose && ${2:-} == version ]]; then echo 'Docker Compose version test'; exit 0; fi
@@ -38,13 +44,7 @@ if [[ ${1:-} == inspect ]]; then
         aluno-container) echo "sha256:$(printf '3%.0s' {1..64})" ;;
         motorista-container) echo "sha256:$(printf '4%.0s' {1..64})" ;;
         supervisor-container) echo "sha256:$(printf '5%.0s' {1..64})" ;;
-        gestor-container)
-            if [[ ${PWA_GESTOR_IMAGE:-} == veredas-pwa-gestor:* ]]; then
-                echo "$EXPECTED_IMAGE_ID"
-            else
-                echo "sha256:$(printf '6%.0s' {1..64})"
-            fi
-            ;;
+        gestor-container) echo "$EXPECTED_MANAGER_IMAGE_ID" ;;
         *) exit 1 ;;
     esac
     exit 0
@@ -94,7 +94,7 @@ chmod +x "$mock_bin/jq"
 
 release=$(printf 'a%.0s' {1..40})
 image_id="sha256:$(printf 'b%.0s' {1..64})"
-manager_image_id=$image_id
+manager_image_id="sha256:$(printf 'c%.0s' {1..64})"
 package=$tmp/core.tar.gz
 printf 'pacote sintetico v4\n' > "$package"
 package_sha="sha256:$(sha256sum "$package" | awk '{print $1}')"
@@ -113,10 +113,12 @@ setup_case() {
 #!/usr/bin/env bash
 set -euo pipefail
 [[ ${MOCK_ORCHESTRATOR_FAIL:-0} == 0 ]] || exit 1
-state=$3
+state=$4
 mkdir -p "$state"
+sed -i "s|^PWA_GESTOR_IMAGE=.*|PWA_GESTOR_IMAGE=$3|" "$(dirname -- "$0")/homologacao.env"
 cat > "$state/current" <<EOF
 image=$2
+manager_image=$3
 db_volume=municipio_postgres_data
 checklist_volume=municipio_checklist_uploads
 release=$1
@@ -142,7 +144,7 @@ PWA_PROJECT_NAME=veredas-pwa-teste
 ENV
     chmod 600 "$deploy/homologacao.env"
     unset RUN_PATH
-    export MOCK_LOG=$case_dir/mock.log EXPECTED_IMAGE_ID=$image_id
+    export MOCK_LOG=$case_dir/mock.log EXPECTED_IMAGE_ID=$image_id EXPECTED_MANAGER_IMAGE_ID=$manager_image_id
     export MOCK_IMAGE_DIVERGES=0 MOCK_ORCHESTRATOR_FAIL=0 MOCK_JQ_FAIL_RECEIPT=0
     : > "$MOCK_LOG"
     script_sha="sha256:$(sha256sum "$deploy/publicar-homologacao.sh" | awk '{print $1}')"
@@ -182,12 +184,18 @@ make_restricted_bin() {
 setup_case sucesso
 run_case
 [[ $status == 0 ]] || fail 'publicação válida deveria concluir'
-python3 - "$case_dir/receipt" "$release" "$image_id" "$operational_sha" <<'PY' || fail 'recibo v4 inválido'
+grep -Fxq "PWA_GESTOR_IMAGE=$manager_image_id" "$deploy/homologacao.env" || fail 'Gestor não foi persistido no ambiente'
+grep -Fxq "manager_image=$manager_image_id" "$deploy/publicacao-state/current" || fail 'Gestor não foi consolidado em current'
+if grep -Eq 'docker compose .* up ' "$MOCK_LOG"; then fail 'publicador recriou componente fora da transação'; fi
+python3 - "$case_dir/receipt" "$release" "$image_id" "$manager_image_id" "$operational_sha" <<'PY' || fail 'recibo v4 inválido'
 import json, sys
 receipt = json.load(open(sys.argv[1], encoding="utf-8"))
 assert receipt["status"] == "success" and receipt["release"] == sys.argv[2]
-assert receipt["image_id"] == sys.argv[3] and receipt["deployment_contract_version"] == 4
-assert receipt["deployment_operational_sha256"] == sys.argv[4]
+assert receipt["image_id"] == sys.argv[3] and receipt["manager_image_id"] == sys.argv[4]
+assert receipt["image_id"] != receipt["manager_image_id"]
+assert receipt["deployment_contract_version"] == 4
+assert receipt["deployment_operational_sha256"] == sys.argv[5]
+assert receipt["components"]["pwas"]["gestor"] == {"state": "deployed", "image_id": sys.argv[4]}
 assert receipt["gateway_result"] == "success" and receipt["pwa_result"] == "manager-deployed"
 assert receipt["db_volume"] == "municipio_postgres_data"
 assert receipt["components"]["core"]["state"] == "deployed"
@@ -198,7 +206,7 @@ echo 'PASS contrato v4 e recibo estruturado'
 setup_case protocolo-v3
 header_fields=4
 run_case
-[[ $status != 0 && ! -s $MOCK_LOG && ! -s $case_dir/receipt ]] || fail 'protocolo v2 deveria falhar antes do Docker'
+[[ $status != 0 && ! -s $MOCK_LOG && ! -s $case_dir/receipt ]] || fail 'protocolo v3 deveria falhar antes do Docker'
 echo 'PASS protocolo incompatível falha fechado'
 
 setup_case checksum
@@ -230,6 +238,7 @@ setup_case orquestrador
 export MOCK_ORCHESTRATOR_FAIL=1
 run_case
 [[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'falha transacional não deve emitir recibo'
+grep -Fxq 'PWA_GESTOR_IMAGE=nginx:1.27-alpine' "$deploy/homologacao.env" || fail 'falha transacional alterou o Gestor persistido'
 echo 'PASS falha transacional sem recibo'
 
 setup_case sem-jq
@@ -254,9 +263,11 @@ setup_case recibo
 export MOCK_JQ_FAIL_RECEIPT=1
 run_case
 [[ $status != 0 && ! -s $case_dir/receipt ]] || fail 'falha de serialização não deve emitir recibo parcial'
-grep -q 'emissão do recibo v3 falhou' "$case_dir/stderr" || fail 'falha de recibo deveria ser registrada'
+grep -q 'emissão do recibo v4 falhou' "$case_dir/stderr" || fail 'falha de recibo deveria ser registrada'
 grep -q "^release=$release$" "$deploy/publicacao-state/current" || fail 'release ativa deveria permanecer identificável'
 grep -q "^image=$image_id$" "$deploy/publicacao-state/current" || fail 'imagem ativa deveria permanecer identificável'
+grep -q "^manager_image=$manager_image_id$" "$deploy/publicacao-state/current" || fail 'imagem do Gestor deveria permanecer identificável'
+grep -Fxq "PWA_GESTOR_IMAGE=$manager_image_id" "$deploy/homologacao.env" || fail 'Gestor consolidado deveria permanecer persistido'
 [[ -s $deploy/publicacao-state/migrations-ledger ]] || fail 'ledger deveria permanecer consistente'
 echo 'PASS falha após ativação sem recibo falso'
 

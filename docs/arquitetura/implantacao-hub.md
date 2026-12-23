@@ -22,7 +22,7 @@ Somente o Gateway publica porta, sempre em loopback na homologação. PostgreSQL
 - `deploy/core/compose.gateway.yaml`: segregação de redes, volumes externos explícitos e Gateway.
 - `deploy/pwa/compose.yaml`: quatro PWAs independentes, sem portas, conectados à frontend existente.
 
-Uma publicação do Core opera somente a composição Core/Gateway. A composição PWA tem ciclo próprio. O publicador observa os quatro serviços, exige imagens configuradas e sondas disponíveis, mas não os recria.
+Core e Portal do Gestor participam da mesma publicação transacional v4. Aluno, Motorista e Supervisor são preservados e apenas observados; somente o serviço Gestor é recriado, ainda dentro da transação e com o Gateway fechado. O publicador não recria nenhum PWA depois da liberação. Consulte o ADR-0005; o ADR-0004 permanece como histórico do contrato v3.
 
 ## Publicação
 
@@ -33,12 +33,13 @@ O fluxo é `preparar → bloquear → parar → backup → validar_backup → si
 - `backup/validar_backup`: cria backup frio de PostgreSQL e checklists e restaura em recursos descartáveis.
 - `simular`: aplica somente migrations legítimas num clone isolado, valida ledger, schema, health e login.
 - `migrar/registrar`: aplica no alvo com `all_or_nothing: true` e atualiza ledger atomicamente.
-- `ativar/testar/liberar`: ativa candidata ainda fechada, valida imagem, schema, login, Gateway e PWAs, registra estado e só então reabre.
+- `ativar/testar`: ativa Core e Gestor ainda com o Gateway fechado e valida imagens, schema, login, Gateway, rota e marcador funcional do Gestor e os demais PWAs preservados.
+- `liberar`: persiste atomicamente volumes resultantes e `PWA_GESTOR_IMAGE` em `homologacao.env`, grava `publicacao-state/current` com `manager_image` e somente então reabre o Gateway. A primeira adoção de `current` legado sem `manager_image` somente é aceita quando ambiente persistente e container observado do Gestor já concordam.
 
-Falhas antes da migration recuperam a imagem anterior sem restauração física. Falhas durante/depois da migration usam journal, reversão apenas quando explicitamente autorizada pelo hash e, quando necessário, recuperação física em novos volumes. Restauração do banco real continua destrutiva e exige autorização própria.
+Falhas antes da migration recuperam as imagens anteriores de Core e Gestor sem restauração física. Falhas durante/depois da migration usam journal, reversão apenas quando explicitamente autorizada pelo hash e, quando necessário, recuperação física em novos volumes. O rollback do Gestor precisa ser confirmado por container, healthcheck e rota antes da reabertura; se não for confirmado, o Gateway permanece fechado, o journal é preservado e nenhum recibo de sucesso é emitido. Restauração do banco real continua destrutiva e exige autorização própria.
 
 ## Instalação municipal
 
-Use `deploy/core/homologacao.env.example` como inventário de chaves, nunca como configuração pronta. O operador deve selecionar explicitamente volumes já inventariados e imagens previamente aprovadas. `identidade-operacional.sh manifest` mostra os arquivos cobertos; `digest` produz a identidade transmitida no protocolo v3.
+Use `deploy/core/homologacao.env.example` como inventário de chaves, nunca como configuração pronta. O operador deve selecionar explicitamente volumes já inventariados e imagens previamente aprovadas. `identidade-operacional.sh manifest` mostra os arquivos cobertos; `digest` produz a identidade transmitida no protocolo v4 de seis campos: `release image_id manager_image_id package_sha256 deployment_script_sha256 deployment_operational_sha256`. Recibo e manifesto usam schema 4, com Core e Gestor `deployed` e Gateway, PostgreSQL e demais PWAs `preserved`.
 
 O VEREDAS-Edge não participa da topologia, do build ou do runtime do Hub. Sua referência Git permanece apenas como composição versionada, conforme ADR-0003.

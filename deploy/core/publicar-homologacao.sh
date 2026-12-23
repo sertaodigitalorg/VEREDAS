@@ -147,7 +147,7 @@ mkdir -p -- "$state"
 chmod 700 -- "$state"
 
 # Logs operacionais vão para stderr; stdout fica reservado ao recibo JSON único.
-bash ./orquestrar-homologacao.sh "$release" "$image_id" "$state" >&2
+bash ./orquestrar-homologacao.sh "$release" "$image_id" "$manager_image_id" "$state" >&2
 
 current=$state/current
 ledger=$state/migrations-ledger
@@ -156,10 +156,11 @@ ledger=$state/migrations-ledger
     exit 1
 }
 result_image=$(sed -n 's/^image=//p' "$current")
+result_manager_image=$(sed -n 's/^manager_image=//p' "$current")
 db_volume=$(sed -n 's/^db_volume=//p' "$current")
 checklist_volume=$(sed -n 's/^checklist_volume=//p' "$current")
 result_release=$(sed -n 's/^release=//p' "$current")
-[[ $result_image == "$image_id" && $result_release == "$release" ]] || {
+[[ $result_image == "$image_id" && $result_manager_image == "$manager_image_id" && $result_release == "$release" ]] || {
     echo 'Resultado transacional diverge da candidata.' >&2
     exit 1
 }
@@ -170,7 +171,7 @@ for version in "${migration_versions[@]}"; do
     [[ $version =~ ^DoctrineMigrations\\Version[0-9]{14}$ ]] || { echo 'Ledger contém migration inválida.' >&2; exit 1; }
 done
 if ! migration_versions_json=$(printf '%s\n' "${migration_versions[@]}" | jq -R -s 'split("\n") | map(select(length > 0))'); then
-    echo 'A publicação foi ativada e liberada, mas a emissão do recibo v3 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
+    echo 'A publicação foi ativada e liberada, mas a emissão do recibo v4 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
     exit 1
 fi
 
@@ -191,18 +192,15 @@ for service in aluno motorista supervisor gestor; do
     [[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || { echo "PWA $service indisponível." >&2; exit 1; }
     pwa_ids[$service]=$(docker inspect --format '{{.Image}}' "$container")
 done
-previous_manager_image=${pwa_ids[gestor]}
-export PWA_GESTOR_IMAGE=$manager_candidate
-if ! "${pwa[@]}" up -d --no-deps --wait --wait-timeout 120 gestor >&2; then
-    PWA_GESTOR_IMAGE=$previous_manager_image "${pwa[@]}" up -d --no-deps --wait --wait-timeout 120 gestor >&2 || true
-    fail 'O Portal do Gestor validado não ficou saudável; imagem anterior restaurada.'
-fi
-manager_container=$("${pwa[@]}" ps -q gestor)
-[[ -n $manager_container && $(docker inspect --format '{{.Image}}' "$manager_container") == "$manager_image_id" ]] || {
-    PWA_GESTOR_IMAGE=$previous_manager_image "${pwa[@]}" up -d --no-deps --wait --wait-timeout 120 gestor >&2 || true
-    fail 'O Portal do Gestor ativo diverge da imagem validada; imagem anterior restaurada.'
-}
-pwa_ids[gestor]=$manager_image_id
+# O Gestor já foi ativado, validado e consolidado dentro da transação,
+# antes da liberação do Gateway. Aqui apenas conferimos que container,
+# current e ambiente persistente continuam representando a mesma imagem;
+# nenhuma recriação fora do journal é permitida.
+[[ ${pwa_ids[gestor]} == "$manager_image_id" ]] ||
+    fail 'O Portal do Gestor ativo diverge da imagem consolidada; nenhum recibo foi emitido.'
+persisted_manager_image=$(sed -n 's/^PWA_GESTOR_IMAGE=//p' -- "$env_file")
+[[ $persisted_manager_image == "$manager_image_id" ]] ||
+    fail 'PWA_GESTOR_IMAGE persistida diverge da imagem consolidada; nenhum recibo foi emitido.'
 
 gateway_image_id=$(docker inspect --format '{{.Image}}' "$gateway_container")
 postgres_image_id=$(docker inspect --format '{{.Image}}' "$db_container")
@@ -222,7 +220,7 @@ if ! components_json=$(jq -cn \
     --arg aluno "${pwa_ids[aluno]}" --arg motorista "${pwa_ids[motorista]}" \
     --arg supervisor "${pwa_ids[supervisor]}" --arg gestor "${pwa_ids[gestor]}" \
     '{core:{state:"deployed",image_id:$core},gateway:{state:"preserved",image_id:$gateway},postgres:{state:"preserved",image_id:$postgres},pwas:{aluno:{state:"preserved",image_id:$aluno},motorista:{state:"preserved",image_id:$motorista},supervisor:{state:"preserved",image_id:$supervisor},gestor:{state:"deployed",image_id:$gestor}}}'); then
-    echo 'A publicação foi ativada e liberada, mas a emissão do recibo v3 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
+    echo 'A publicação foi ativada e liberada, mas a emissão do recibo v4 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
     exit 1
 fi
 
@@ -237,7 +235,7 @@ if ! receipt_json=$(jq -cn \
     --arg pwa_result manager-deployed --arg db_volume "$db_volume" --arg checklist_volume "$checklist_volume" \
     --argjson components "$components_json" \
     '{status:$status,release:$release,image_id:$image_id,manager_image_id:$manager_image_id,package_sha256:$package_sha256,deployment_contract_version:$deployment_contract_version,deployment_script_sha256:$deployment_script_sha256,deployment_operational_sha256:$deployment_operational_sha256,migrations_result:$migrations_result,migration_versions:$migration_versions,healthcheck_result:$healthcheck_result,login_result:$login_result,gateway_result:$gateway_result,pwa_result:$pwa_result,db_volume:$db_volume,checklist_volume:$checklist_volume,components:$components}'); then
-    echo 'A publicação foi ativada e liberada, mas a emissão do recibo v3 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
+    echo 'A publicação foi ativada e liberada, mas a emissão do recibo v4 falhou; nenhum recibo ou manifesto de sucesso deve ser produzido. Corrija a causa e reexecute a mesma candidata.' >&2
     exit 1
 fi
 printf '%s\n' "$receipt_json"

@@ -3,14 +3,16 @@ set -euo pipefail
 umask 077
 
 fail() { echo "$*" >&2; exit 1; }
-[[ $# == 4 ]] || fail 'Uso: operacoes-homologacao.sh ETAPA REVISAO IMAGE_ID ESTADO'
+[[ $# == 5 ]] || fail 'Uso: operacoes-homologacao.sh ETAPA REVISAO IMAGE_ID MANAGER_IMAGE_ID ESTADO'
 step=$1
 release=$2
 candidate=$3
-state=$4
+manager_candidate=$4
+state=$5
 base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 journal=$state/active
-[[ $release =~ ^[0-9a-f]{40}$ && $candidate =~ ^sha256:[0-9a-f]{64}$ && $state == /* ]] || fail 'Argumentos inválidos.'
+[[ $release =~ ^[0-9a-f]{40}$ && $candidate =~ ^sha256:[0-9a-f]{64}$ &&
+   $manager_candidate =~ ^sha256:[0-9a-f]{64}$ && $state == /* ]] || fail 'Argumentos inválidos.'
 [[ -d $state && ! -L $state && -d $journal && ! -L $journal ]] || fail 'Journal de publicação ausente.'
 [[ $(stat -c '%u:%a' -- "$state") == "$(id -u):700" ]] || fail 'Estado deve pertencer ao operador e ter modo 0700.'
 
@@ -120,6 +122,9 @@ atomic_copy() {
 }
 mode=normal
 previous=
+previous_manager=
+previous_manager_ref=
+manager_current_state=
 db_volume=
 files_volume=
 postgres_id=
@@ -133,6 +138,11 @@ baseline_version=
 load_journal() {
     mode=$(journal_read mode)
     previous=$(journal_read previous-image)
+    previous_manager=$(journal_read previous-manager-image)
+    previous_manager_ref=$(journal_read previous-manager-ref)
+    manager_current_state=$(journal_read manager-current-state)
+    [[ $(journal_read candidate-manager-image) == "$manager_candidate" ]] ||
+        fail 'Imagem candidata do Gestor diverge do journal.'
     db_volume=$(journal_read db-volume)
     files_volume=$(journal_read checklist-volume)
     postgres_id=$(journal_read postgres-image)
@@ -144,7 +154,12 @@ load_journal() {
     backup_dir=$(journal_read backup-dir)
     baseline_version=$(cat -- "$journal/baseline-version" 2>/dev/null || true)
     [[ $mode == normal || $mode == adocao-baseline ]] || fail 'Modo de publicação inválido no journal.'
-    [[ $previous =~ ^sha256:[0-9a-f]{64}$ && $postgres_id =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Imagens inválidas no journal.'
+    [[ $previous =~ ^sha256:[0-9a-f]{64}$ && $postgres_id =~ ^sha256:[0-9a-f]{64}$ &&
+       $previous_manager =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Imagens inválidas no journal.'
+    [[ $previous_manager_ref =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]] ||
+        fail 'Referência anterior do Gestor inválida no journal.'
+    [[ $manager_current_state == recorded || $manager_current_state == legacy-absent ||
+       $manager_current_state == current-absent ]] || fail 'Estado do Gestor inválido no journal.'
     local volume
     for volume in "$db_volume" "$files_volume" "$clone_db_volume" "$clone_files_volume" "$validation_db_volume" "$validation_files_volume"; do
         [[ $volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ ]] || fail 'Volume inválido no journal.'
@@ -170,6 +185,41 @@ compose_clone() { compose_with "$1" "$clone_db_volume" "$clone_files_volume" "$c
 pwa_compose() {
     docker compose --project-name "$pwa_project" --env-file "$env_file" -f "$base/../pwa/compose.yaml" "$@"
 }
+pwa_compose_with_manager() {
+    local manager_image=$1
+    shift
+    PWA_GESTOR_IMAGE=$manager_image docker compose --project-name "$pwa_project" \
+        --env-file "$env_file" -f "$base/../pwa/compose.yaml" "$@"
+}
+manager_matches() {
+    local expected=$1 require_marker=${2:-false} container gateway body health
+    container=$(pwa_compose ps -q gestor | head -n 1)
+    [[ -n $container ]] || return 1
+    running "$container" || return 1
+    [[ $(docker inspect --format '{{.Image}}' "$container" 2>/dev/null || true) == "$expected" ]] || return 1
+    health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$container" 2>/dev/null || true)
+    [[ $health == healthy ]] || return 1
+    gateway=$(active_container gateway "$previous")
+    running "$gateway" || return 1
+    body=$(docker exec "$gateway" wget -qO- http://127.0.0.1:8081/canais/gestor/ 2>/dev/null) || return 1
+    [[ $require_marker != true ]] || grep -Fq 'data-portal="manager"' <<< "$body"
+}
+validate_manager() {
+    manager_matches "$1" "${2:-false}" ||
+        fail "Portal do Gestor não validado para a imagem esperada: $1"
+}
+activate_manager() {
+    local target=$1 require_marker=${2:-false} state_label=$3
+    journal_write manager-transition "$state_label:$target"
+    if ! manager_matches "$target" "$require_marker"; then
+        pwa_compose_with_manager "$target" up -d --no-deps --wait --wait-timeout 120 gestor || return 1
+    fi
+    manager_matches "$target" "$require_marker" || return 1
+    journal_write manager-state "$state_label-validated:$target"
+}
+restore_manager_previous() {
+    activate_manager "$previous_manager" false previous
+}
 container_id() {
     local proj=$1 service=$2 image=$3 dbvol=$4 filesvol=$5
     compose_with "$image" "$dbvol" "$filesvol" "$proj" ps -aq "$service" | head -n 1
@@ -184,7 +234,7 @@ console_clone() { local image=$1; shift; compose_clone "$image" run --rm --no-de
 console_recovery() { local image=$1 dbvol=$2 filesvol=$3; shift 3; compose_with "$image" "$dbvol" "$filesvol" "$project" run --rm --no-deps --user www-data -T core-web php bin/console "$@" --no-interaction --no-ansi; }
 access_code() { curl -sS --connect-timeout 5 --max-time 15 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$core_port$1" 2>/dev/null || true; }
 gateway_probe() {
-    local gateway
+    local gateway expected_manager=${1:-$previous_manager} require_marker=${2:-false}
     gateway=$(active_container gateway "$previous")
     running "$gateway" || fail 'Gateway não está em execução.'
     if ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' < <(docker exec "$gateway" wget -qO- http://127.0.0.1:8081/health); then fail 'Sonda interna de saúde falhou.'; fi
@@ -203,8 +253,8 @@ gateway_probe() {
 aluno|aluno|PWA_ALUNO_IMAGE
 motorista|motorista|PWA_MOTORISTA_IMAGE
 supervisor|supervisor|PWA_SUPERVISOR_IMAGE
-gestor|gestor|PWA_GESTOR_IMAGE
 PWA_SERVICES
+    validate_manager "$expected_manager" "$require_marker"
 }
 core_login_probe() {
     docker exec "$1" php -r 'exit(@file_get_contents("http://127.0.0.1/pt_BR/login") === false ? 1 : 0);' || fail 'Login da aplicação não respondeu.'
@@ -219,28 +269,30 @@ ledger_restore() {
     fi
 }
 set_result() {
-    printf 'image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\n' "$1" "$2" "$3" "$4" > "$journal/resultado.new"
+    printf 'image=%s\nmanager_image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\n' "$1" "$2" "$3" "$4" "$5" > "$journal/resultado.new"
     chmod 600 "$journal/resultado.new"
     sync -f "$journal/resultado.new"
     mv -f -- "$journal/resultado.new" "$journal/resultado"
     sync -f "$journal"
 }
-sync_env_volumes() {
-    local db=$1 files=$2 tmp
-    [[ $db =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $files =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $db != "$files" ]] ||
-        fail 'Volumes resultantes inválidos; configuração operacional não atualizada.'
+sync_env_state() {
+    local db=$1 files=$2 manager_image=$3 tmp
+    [[ $db =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $files =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $db != "$files" &&
+       $manager_image =~ ^sha256:[0-9a-f]{64}$ ]] ||
+        fail 'Estado resultante inválido; configuração operacional não atualizada.'
     protected "$env_file"
     tmp=$(mktemp "$(dirname -- "$env_file")/.homologacao.env.XXXXXX")
     chmod 600 "$tmp"
-    if ! awk -v db="$db" -v files="$files" '
-        BEGIN { db_seen = 0; files_seen = 0 }
+    if ! awk -v db="$db" -v files="$files" -v manager="$manager_image" '
+        BEGIN { db_seen = 0; files_seen = 0; manager_seen = 0 }
         /^HOMOLOGACAO_DB_VOLUME=/ { print "HOMOLOGACAO_DB_VOLUME=" db; db_seen++; next }
         /^HOMOLOGACAO_CHECKLIST_VOLUME=/ { print "HOMOLOGACAO_CHECKLIST_VOLUME=" files; files_seen++; next }
+        /^PWA_GESTOR_IMAGE=/ { print "PWA_GESTOR_IMAGE=" manager; manager_seen++; next }
         { print }
-        END { if (db_seen != 1 || files_seen != 1) exit 1 }
+        END { if (db_seen != 1 || files_seen != 1 || manager_seen != 1) exit 1 }
     ' "$env_file" > "$tmp"; then
         rm -f -- "$tmp"
-        fail 'Configuração de volumes ausente ou ambígua; liberação bloqueada.'
+        fail 'Configuração operacional ausente ou ambígua; liberação bloqueada.'
     fi
     sync -f "$tmp"
     mv -f -- "$tmp" "$env_file"
@@ -270,15 +322,16 @@ extract_backup() {
     docker volume inspect "$2" > /dev/null
 }
 validate_previous_active() {
+    restore_manager_previous || fail 'Rollback do Portal do Gestor não confirmado; Gateway mantido fechado.'
     compose_active "$previous" up -d --wait --wait-timeout 120 db
     console_active "$previous" doctrine:schema:validate
     compose_active "$previous" up -d --wait --wait-timeout 150 --no-deps core-web
-    gateway_probe
+    gateway_probe "$previous_manager" false
 }
 validate_candidate_active() {
     console_active "$candidate" doctrine:schema:validate
     console_active "$candidate" doctrine:migrations:up-to-date --fail-on-unregistered
-    gateway_probe
+    gateway_probe "$manager_candidate" true
 }
 recover_without() {
     cleanup_clone
@@ -286,7 +339,7 @@ recover_without() {
     compose_active "$candidate" stop core-web > /dev/null 2>&1 || true
     validate_previous_active
     ledger_restore
-    set_result "$previous" "$db_volume" "$files_volume" anterior
+    set_result "$previous" "$previous_manager" "$db_volume" "$files_volume" anterior
     echo 'Versão anterior validada sem restauração física.'
 }
 physical_recovery() {
@@ -316,9 +369,10 @@ physical_recovery() {
     fi
     docker run --pull never --rm --network none --mount "type=volume,source=$recovery_files,destination=/files,readonly" --entrypoint sh "$postgres_id" -c 'test -d /files'
     compose_with "$previous" "$recovery_db" "$recovery_files" "$project" up -d --wait --wait-timeout 150 --no-deps core-web
-    gateway_probe
+    restore_manager_previous || fail 'Rollback do Portal do Gestor não confirmado; Gateway mantido fechado.'
+    gateway_probe "$previous_manager" false
     ledger_restore
-    set_result "$previous" "$recovery_db" "$recovery_files" anterior
+    set_result "$previous" "$previous_manager" "$recovery_db" "$recovery_files" anterior
     echo 'Banco e arquivos restaurados em volumes novos; volumes anteriores preservados.'
 }
 down_recovery() {
@@ -336,7 +390,7 @@ down_recovery() {
     [[ -z $(plan_pending "$journal/plan.down") ]] || return 1
     validate_previous_active || return 1
     ledger_restore || return 1
-    set_result "$previous" "$db_volume" "$files_volume" anterior || return 1
+    set_result "$previous" "$previous_manager" "$db_volume" "$files_volume" anterior || return 1
     echo 'Migrações reversíveis revertidas e versão anterior validada.'
 }
 all_reversible() {
@@ -415,6 +469,9 @@ preparar)
     [[ -z ${VEREDAS_ADOPT_BASELINE:-} ]] || fail 'Adoção de baseline não integra o publicador oficial; exige procedimento e autorização próprios.'
     [[ -f $gateway_state/open && ! -L $gateway_state/open ]] || fail 'Gateway não está aberto; instalação ou recuperação manual necessária.'
     docker image inspect "$candidate" > /dev/null || fail 'Imagem candidata ausente.'
+    docker image inspect "$manager_candidate" > /dev/null || fail 'Imagem candidata do Gestor ausente.'
+    [[ $(docker image inspect --format '{{.Id}}' "veredas-pwa-gestor:$release" 2>/dev/null || true) == "$manager_candidate" ]] ||
+        fail 'Imagem candidata do Gestor diverge da candidata validada.'
     docker run --pull never --rm --network none --entrypoint sh "$candidate" -c 'grep -Eq "all_or_nothing:[[:space:]]*true" /app/config/packages/doctrine_migrations.yaml' || fail 'Candidata sem migrações transacionais all_or_nothing.'
     migrations=$(docker run --pull never --rm --network none --entrypoint sh "$candidate" -c 'for f in /app/migrations/Version*.php; do [ -e "$f" ] && basename "$f" .php; done')
     [[ -n $migrations ]] || fail 'Candidata sem migrações Doctrine.'
@@ -446,6 +503,14 @@ preparar)
     docker volume inspect "$expected_db_volume" "$expected_files_volume" > /dev/null || fail 'Volumes operacionais esperados não existem.'
     if [[ -n $postgres_ref ]]; then [[ $(docker image inspect --format '{{.Id}}' "$postgres_ref") == "$postgres_id" ]] || fail 'Imagem PostgreSQL ativa diverge do manifesto.'; fi
     if [[ -n $gateway_ref ]]; then [[ $(docker image inspect --format '{{.Id}}' "$gateway_ref") == $(docker inspect --format '{{.Image}}' "$gateway") ]] || fail 'Imagem do gateway diverge do manifesto.'; fi
+    previous_manager_ref=$(parse_env PWA_GESTOR_IMAGE)
+    [[ $previous_manager_ref =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]] || fail 'PWA_GESTOR_IMAGE inválida.'
+    gestor=$(pwa_compose ps -q gestor | head -n 1)
+    running "$gestor" || fail 'Portal do Gestor anterior não está em execução.'
+    previous_manager=$(docker inspect --format '{{.Image}}' "$gestor")
+    [[ $previous_manager =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Imagem anterior do Gestor inválida.'
+    [[ $(docker image inspect --format '{{.Id}}' "$previous_manager_ref" 2>/dev/null || true) == "$previous_manager" ]] ||
+        fail 'Imagem configurada do Gestor diverge do container ativo.'
     for container in "$core" "$db"; do
         bindings=$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$container")
         [[ $bindings == '{}' || $bindings == null ]] || fail 'Core ou PostgreSQL com porta publicada; isolamento do gateway ausente.'
@@ -456,12 +521,29 @@ preparar)
     for name in $backend_containers; do [[ $allowed_names == *" $name "* ]] || fail "Cliente desconhecido na rede do banco: $name"; done
     if [[ -f $current_file ]]; then
         protected "$current_file"
+        for key in image db_volume checklist_volume; do
+            [[ $(grep -c "^${key}=" "$current_file" || true) == 1 ]] ||
+                fail "Registro atual ambíguo ou incompleto: $key."
+        done
         [[ $(grep -E '^image=' "$current_file" | cut -d= -f2-) == "$previous" ]] || fail 'Registro atual diverge da imagem ativa.'
         [[ $(grep -E '^db_volume=' "$current_file" | cut -d= -f2-) == "$db_volume" ]] || fail 'Registro atual diverge do volume do banco.'
         [[ $(grep -E '^checklist_volume=' "$current_file" | cut -d= -f2-) == "$files_volume" ]] || fail 'Registro atual diverge do volume de checklists.'
+        manager_count=$(grep -c '^manager_image=' "$current_file" || true)
+        if [[ $manager_count == 1 ]]; then
+            manager_current_state=recorded
+            [[ $(grep -E '^manager_image=' "$current_file" | cut -d= -f2-) == "$previous_manager" ]] ||
+                fail 'Registro atual diverge da imagem ativa do Gestor.'
+        elif [[ $manager_count == 0 ]]; then
+            # Primeira adoção do current legado: o estado anterior só é aceito
+            # porque PWA_GESTOR_IMAGE e o container observado já concordam.
+            manager_current_state=legacy-absent
+        else
+            fail 'Registro atual ambíguo para a imagem do Gestor.'
+        fi
         atomic_copy "$current_file" "$journal/current.before"
     else
         [[ $mode == adocao-baseline ]] || fail 'Registro da versão atual ausente.'
+        manager_current_state=current-absent
         : > "$journal/current.before.absent"
     fi
     if [[ -f $ledger ]]; then atomic_copy "$ledger" "$journal/ledger.before"; else : > "$journal/ledger.before.absent"; fi
@@ -475,7 +557,11 @@ preparar)
     journal_write mode "$mode"
     journal_write release "$release"
     journal_write candidate-image "$candidate"
+    journal_write candidate-manager-image "$manager_candidate"
     journal_write previous-image "$previous"
+    journal_write previous-manager-image "$previous_manager"
+    journal_write previous-manager-ref "$previous_manager_ref"
+    journal_write manager-current-state "$manager_current_state"
     journal_write db-volume "$db_volume"
     journal_write checklist-volume "$files_volume"
     journal_write postgres-image "$postgres_id"
@@ -486,7 +572,7 @@ preparar)
     journal_write validation-checklist-volume "$validation_files_volume"
     journal_write backup-dir "$backup_dir"
     [[ -z $baseline_version ]] || journal_write baseline-version "$baseline_version"
-    gateway_probe
+    gateway_probe "$previous_manager" false
     echo 'Candidata, versão anterior, volumes e isolamento validados.'
     ;;
 bloquear)
@@ -617,7 +703,9 @@ registrar)
 ativar)
     load_journal
     compose_active "$candidate" up -d --wait --wait-timeout 150 --no-deps core-web
-    gateway_probe
+    activate_manager "$manager_candidate" true candidate ||
+        fail 'Portal do Gestor candidato não foi ativado e validado; recuperação necessária.'
+    gateway_probe "$manager_candidate" true
     echo 'Candidata ativada com acesso ainda bloqueado.'
     ;;
 testar)
@@ -627,30 +715,47 @@ testar)
     [[ -z $(plan_pending "$journal/plan.test") ]] || fail 'Ainda há migrações pendentes.'
     docker image inspect "$previous" > /dev/null
     [[ $(access_code /health) == 503 ]] || fail 'Acesso não permaneceu bloqueado durante os testes.'
-    set_result "$candidate" "$db_volume" "$files_volume" "$release"
+    set_result "$candidate" "$manager_candidate" "$db_volume" "$files_volume" "$release"
     echo 'Esquema, aplicação, imagem anterior e bloqueio validados.'
     ;;
 liberar)
     load_journal
     [[ -f $journal/resultado ]] || fail 'Resultado validado ausente; liberação recusada.'
     result_image=$(grep -E '^image=' "$journal/resultado" | cut -d= -f2-)
+    result_manager=$(grep -E '^manager_image=' "$journal/resultado" | cut -d= -f2-)
     result_db=$(grep -E '^db_volume=' "$journal/resultado" | cut -d= -f2-)
     result_files=$(grep -E '^checklist_volume=' "$journal/resultado" | cut -d= -f2-)
     result_release=$(grep -E '^release=' "$journal/resultado" | cut -d= -f2-)
+    require_marker=false
+    if [[ $result_image == "$candidate" && $result_manager == "$manager_candidate" && $result_release == "$release" ]]; then
+        require_marker=true
+    elif [[ $result_image == "$previous" && $result_manager == "$previous_manager" && $result_release == anterior ]]; then
+        :
+    else
+        fail 'Resultado validado diverge do journal; liberação recusada.'
+    fi
+    [[ $result_db =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $result_files =~ ^[A-Za-z0-9][A-Za-z0-9_.-]+$ && $result_db != "$result_files" ]] ||
+        fail 'Volumes resultantes inválidos; liberação recusada.'
+    gateway_probe "$result_manager" "$require_marker"
     if [[ -f $ledger ]]; then ledger_sha=$(sha256sum "$ledger" | awk '{print $1}'); else ledger_sha=absent; fi
-    printf 'image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\nledger_sha256=%s\n' "$result_image" "$result_db" "$result_files" "$result_release" "$ledger_sha" > "$journal/current.new"
+    printf 'image=%s\nmanager_image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\nledger_sha256=%s\n' "$result_image" "$result_manager" "$result_db" "$result_files" "$result_release" "$ledger_sha" > "$journal/current.new"
     chmod 600 "$journal/current.new"
     sync -f "$journal/current.new"
-    if [[ ! -f $gateway_state/open ]]; then
-        # Persistir os volumes efetivamente ativos antes de current/open.
-        # Após recuperação física eles diferem dos volumes anteriores; sem
-        # esta sincronização a próxima publicação falharia no preflight.
-        # A operação é idempotente se liberar for reexecutado após uma falha.
-        sync_env_volumes "$result_db" "$result_files"
-    fi
     if [[ -f $gateway_state/open ]]; then
         cmp -s "$journal/current.new" "$current_file" || fail 'Gateway aberto com registro divergente; intervenção necessária.'
+        [[ $(parse_env PWA_GESTOR_IMAGE) == "$result_manager" &&
+           $(parse_env HOMOLOGACAO_DB_VOLUME) == "$result_db" &&
+           $(parse_env HOMOLOGACAO_CHECKLIST_VOLUME) == "$result_files" ]] ||
+            fail 'Gateway aberto com ambiente divergente; intervenção necessária.'
     else
+        # Persistir volumes e Gestor efetivamente ativos antes de current/open.
+        # A operação é idempotente se liberar for reexecutado após uma falha
+        # entre a sincronização do ambiente, current e a abertura do Gateway.
+        sync_env_state "$result_db" "$result_files" "$result_manager"
+        [[ $(parse_env PWA_GESTOR_IMAGE) == "$result_manager" &&
+           $(parse_env HOMOLOGACAO_DB_VOLUME) == "$result_db" &&
+           $(parse_env HOMOLOGACAO_CHECKLIST_VOLUME) == "$result_files" ]] ||
+            fail 'Ambiente persistente diverge do resultado validado; liberação bloqueada.'
         atomic_copy "$journal/current.new" "$current_file"
         printf 'open\n' > "$gateway_state/open.new"
         chmod 644 "$gateway_state/open.new"
@@ -659,7 +764,7 @@ liberar)
         sync -f "$gateway_state"
     fi
     [[ $(access_code /health) == 200 && $(access_code /pt_BR/login) == 200 ]] || fail 'Liberação não confirmada no gateway.'
-    gateway_probe
+    gateway_probe "$result_manager" "$require_marker"
     if [[ -n $public_origin ]]; then
         [[ $public_origin =~ ^https://[^/?#@]+$ || $public_origin =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || fail 'PUBLIC_ORIGIN inválida.'
         if ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' < <(curl -fsS --connect-timeout 10 --max-time 20 "$public_origin/health"); then fail 'Saúde HTTPS não confirmada.'; fi
