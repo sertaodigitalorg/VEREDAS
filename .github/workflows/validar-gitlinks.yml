@@ -1,0 +1,64 @@
+name: Proteção contra regressão de gitlinks
+
+on:
+  pull_request:
+    branches: [community, integration, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [community, integration, main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  testes-guarda-gitlinks:
+    name: Testes da guarda de gitlinks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Executar testes da guarda de gitlinks
+        run: |
+          python3 -m py_compile .github/scripts/validar_gitlinks.py .github/tests/test_validar_gitlinks.py
+          python3 -m unittest discover -s .github/tests -p 'test_validar_gitlinks.py' -v
+
+  validar-gitlinks:
+    name: Validar regressão de gitlinks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Comparar gitlinks da árvore anterior e da candidata integrada
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          CANDIDATE_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+          else
+            base="$PUSH_BEFORE_SHA"
+          fi
+          candidate="$CANDIDATE_SHA"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            echo 'Referência anterior indisponível; falhando fechado.' >&2
+            exit 1
+          fi
+          for ref in "$base" "$candidate"; do
+            if ! git cat-file -e "$ref^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin "$ref"
+            fi
+          done
+          python3 .github/scripts/validar_gitlinks.py --root . --base "$base" --head "$candidate"

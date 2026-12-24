@@ -1,5 +1,17 @@
 # Primeira publicação do Core
 
+> Arquitetura reconciliada: consulte `docs/arquitetura/implantacao-hub.md` e o ADR-0005. O ADR-0004 permanece como histórico do contrato v3. O publicador oficial é transacional e usa contrato v4; versões anteriores não representam a implantação completa.
+
+## Entrada operacional reconciliada
+
+- copie `homologacao.env.example` para `homologacao.env`, preencha fora do Git e aplique modo `0600`;
+- fixe nomes reais de volumes e redes; o publicador recusa mounts divergentes e não cria banco silenciosamente;
+- mantenha `deploy/pwa/compose.yaml` instalado junto da composição independente dos PWAs;
+- gere `bash identidade-operacional.sh manifest` e `bash identidade-operacional.sh digest` para revisar a identidade do conjunto;
+- execute `make test-deploy-contract` e `make test-deploy-integration` na raiz.
+
+O protocolo aceito tem exatamente seis campos: `release image_id manager_image_id package_sha256 deployment_script_sha256 deployment_operational_sha256`. Protocolos anteriores ao v4 são rejeitados antes de carregar as imagens ou alterar o ambiente. Core e Portal do Gestor participam da mesma transação, ainda com o Gateway fechado; `PWA_GESTOR_IMAGE` e `publicacao-state/current` registram a identidade consolidada do Gestor antes da liberação. A transição deve atualizar conjunto instalado e workflow coordenadamente; não substitua apenas um script.
+
 Este perfil entrega a plataforma central — Core e painel administrativo com PostgreSQL privado — sem dependência operacional do VEREDAS-Edge. A VM usa o Nginx no host para HTTPS. As PWAs pertencem à frente central e possuem ciclo próprio de publicação; o Edge é a plataforma embarcada, com build, instalação, homologação, versionamento e distribuição independentes. Os links de PWA presentes no Core desta revisão ainda usam endereços de desenvolvimento. A publicação inicial mantém as rotas externas de API fechadas enquanto a integração dos clientes é validada. Veja a [VEREDAS-HUB-ADR-0003](../../docs/arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](../../docs/tdg-04-registro-separacao-edge.md).
 
 O Compose recebe imagens e segredos por arquivo externo. O servidor PHP roda com `APP_ENV=prod`. O processo web inicia o Apache. A criação do esquema e do primeiro usuário são operações explícitas.
@@ -67,10 +79,10 @@ veredas_prod exec -T db psql -v ON_ERROR_STOP=1 -U veredas -d veredas \
   -c "SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema');"
 ```
 
-Com zero tabelas, crie o esquema inicial e o administrador em sessão interativa. Digite a senha apenas no prompt protegido.
+Com zero tabelas, crie o esquema inicial pelas migrations versionadas (nunca por `doctrine:schema:create`, que deixaria o banco sem registro de migrations) e o administrador em sessão interativa. Digite a senha apenas no prompt protegido.
 
 ```bash
-veredas_prod run --rm --user www-data core-web php bin/console doctrine:schema:create --no-interaction
+veredas_prod run --rm --user www-data core-web php bin/console doctrine:migrations:migrate --no-interaction
 veredas_prod run --rm --user www-data core-web php bin/console doctrine:schema:validate
 veredas_prod run --rm --user www-data core-web php bin/console app:add-user --admin
 veredas_prod up -d --wait core-web
