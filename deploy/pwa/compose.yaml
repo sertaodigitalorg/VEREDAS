@@ -1,0 +1,45 @@
+services:
+  aluno:
+    image: ${PWA_ALUNO_IMAGE:?Defina a imagem validada do PWA Aluno}
+    pull_policy: never
+    restart: unless-stopped
+    networks:
+      frontend:
+        aliases: [veredas-pwa-aluno]
+    healthcheck: &pwa-health
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 3s
+      retries: 8
+
+  motorista:
+    image: ${PWA_MOTORISTA_IMAGE:?Defina a imagem validada do PWA Motorista}
+    pull_policy: never
+    restart: unless-stopped
+    networks:
+      frontend:
+        aliases: [veredas-pwa-motorista]
+    healthcheck: *pwa-health
+
+  supervisor:
+    image: ${PWA_SUPERVISOR_IMAGE:?Defina a imagem validada do PWA Supervisor}
+    pull_policy: never
+    restart: unless-stopped
+    networks:
+      frontend:
+        aliases: [veredas-pwa-supervisor]
+    healthcheck: *pwa-health
+
+  gestor:
+    image: ${PWA_GESTOR_IMAGE:?Defina a imagem validada do PWA Gestor}
+    pull_policy: never
+    restart: unless-stopped
+    networks:
+      frontend:
+        aliases: [veredas-pwa-gestor]
+    healthcheck: *pwa-health
+
+networks:
+  frontend:
+    name: ${HOMOLOGACAO_FRONTEND_NETWORK:?Defina a rede frontend compartilhada}
+    external: true

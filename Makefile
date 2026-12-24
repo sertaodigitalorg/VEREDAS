@@ -1,4 +1,4 @@
-.PHONY: up-all down-all restart-all status-all logs-all core edge pwa up-pwa down-pwa status-pwa logs-pwa validate-governance
+.PHONY: up-all down-all restart-all status-all logs-all core edge pwa up-pwa down-pwa status-pwa logs-pwa validate-governance test-deploy test-deploy-contract test-deploy-integration
 
 validate-governance:
 	python3 scripts/validate-governance-docs.py
@@ -47,3 +47,20 @@ status-pwa:
 
 logs-pwa:
 	$(MAKE) -C VEREDAS-PWA logs
+
+test-deploy: test-deploy-contract test-deploy-integration
+
+test-deploy-contract:
+	python3 -m unittest discover -s .github/tests -p 'test_*.py' -v
+	bash deploy/core/tests/test-publicar-homologacao.sh
+	bash deploy/core/tests/test-backup-frio.sh
+	bash deploy/core/tests/test-compose-gateway.sh
+	bash deploy/core/tests/test-gateway-homologacao.sh
+	bash deploy/core/tests/test-orquestrar-homologacao.sh
+	bash deploy/core/tests/test-transicao-gateway-homologacao.sh
+	bash deploy/core/tests/test-transicao-gateway-rollback.sh
+	bash deploy/core/tests/test-trava-publicacao.sh
+	bash deploy/core/tests/test-verificar-migracoes.sh
+
+test-deploy-integration:
+	bash deploy/core/tests/test-publicacao-homologacao.sh

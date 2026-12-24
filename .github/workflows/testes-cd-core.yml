@@ -1,0 +1,25 @@
+name: Testes CD-01 e CD-02
+
+on:
+  pull_request:
+    branches: [community, integration, main]
+  push:
+    branches: [community, integration, main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes-guarda-doctrine:
+    name: Testes da guarda Doctrine
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Executar testes da guarda Doctrine
+        run: |
+          python3 -m py_compile .github/scripts/validar_core_doctrine.py .github/tests/test_validar_core_doctrine.py
+          python3 -m unittest discover -s .github/tests -p 'test_validar_core_doctrine.py' -v
