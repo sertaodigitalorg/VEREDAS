@@ -5,7 +5,7 @@
 
 ## Objetivo
 
-Orientar implantação, subida, validação técnica, criação de usuários, diagnóstico inicial e sustentação operacional do workspace VEREDAS em ambiente local com WSL e Docker.
+Orientar implantação, subida, validação técnica, criação de usuários, diagnóstico inicial e sustentação operacional do VEREDAS em ambiente local com WSL e Docker. A plataforma central (Hub, Core e PWA) deve poder ser instalada e executada sem o Edge; a plataforma embarcada (VEREDAS-Edge) possui build, instalação, homologação, versionamento e distribuição próprios. A subida conjunta das stacks é cenário de desenvolvimento ou validação integrada opcional. Veja a [VEREDAS-HUB-ADR-0003](arquitetura/adr-0003-separacao-operacional-veredas-edge.md) e o [registro TDG-04](tdg-04-registro-separacao-edge.md).
 
 ## Perfil indicado
 
@@ -17,7 +17,7 @@ Orientar implantação, subida, validação técnica, criação de usuários, di
 ## O que este manual cobre
 
 - instalação do zero;
-- subida das stacks Core e Edge;
+- subida das stacks da plataforma central (Core e PWA), sem exigir o Edge, e da plataforma embarcada (Edge) quando aplicável;
 - validação técnica do ambiente;
 - recuperação inicial em caso de falha;
 - criação e manutenção de usuários;
@@ -33,16 +33,20 @@ Antes da instalação, confirme:
 2. Docker Desktop com integração WSL ativa.
 3. Git instalado.
 4. `make` funcional no WSL.
-5. Portas das stacks livres. O Core usa `8000`, a API e o admin Edge usam `9080` e `4302`, e as PWAs operacionais usam `4402` e `4403`.
+5. Portas da frente a implantar livres. Na plataforma central, o Core usa `8000` e as PWAs operacionais usam `4402` e `4403`. Somente quando houver Edge, a API e o admin embarcados usam `9080` e `4302`.
 
 ## Instalação do zero
+
+Para desenvolvimento ou validação integrada, clone o workspace completo:
 
 ```bash
 git clone --recurse-submodules https://github.com/sertaodigitalorg/VEREDAS.git
 cd VEREDAS
 ```
 
-Se necessário inicializar os submódulos depois:
+Para implantar somente o produto central, clone `VEREDAS-Core` e `VEREDAS-PWA` sem exigir checkout, build ou execução do Edge. Para a plataforma embarcada, clone `VEREDAS-Edge` e siga seu processo próprio de instalação e homologação por dispositivo e arquitetura.
+
+Se necessário inicializar os submódulos depois, no cenário integrado:
 
 ```bash
 git submodule update --init --recursive
@@ -50,7 +54,9 @@ git submodule update --init --recursive
 
 ## Subida padrão das stacks
 
-No WSL, a partir da raiz do checkout:
+Para o produto central, suba individualmente as stacks `VEREDAS-Core` e `VEREDAS-PWA` pelos respectivos Makefiles, sem o Edge. Para a plataforma embarcada, suba a stack `VEREDAS-Edge` pelo seu Makefile.
+
+Somente para desenvolvimento ou validação integrada opcional, no WSL, a partir da raiz do checkout:
 
 ```bash
 make up-all
@@ -80,10 +86,10 @@ Depois da subida, validar:
 
 1. Core health em `http://localhost:8000/health`
 2. Login Core em `http://localhost:8000/pt_BR/login`
-3. Edge local API em `http://localhost:9080/health`
-4. PWA Motorista em `http://localhost:4402`
-5. PWA Supervisor em `http://localhost:4403`
-6. Edge admin em `http://localhost:4302`
+3. PWA Motorista em `http://localhost:4402`
+4. PWA Supervisor em `http://localhost:4403`
+5. Confirmar que as funcionalidades centrais validadas operam sem Edge disponível.
+6. Somente na frente embarcada ou em cenário integrado: Edge local API em `http://localhost:9080/health` e Edge admin em `http://localhost:4302`.
 
 ### Validação integrada de motorista e supervisor
 
@@ -96,6 +102,18 @@ Depois da subida, validar:
 7. Ao atualizar uma base existente, revise a saída de `doctrine:schema:update --dump-sql` no Core. O esquema acrescenta as tabelas de logos e fotos de perfil, duas colunas JSON opcionais de metadados e a coluna JSON `latest_location` dos checklists. Preserve o volume PostgreSQL e o volume privado das fotos. Atualize o Core e as duas PWAs juntos para compatibilizar a selfie obrigatória, os endpoints de GPS e os alertas.
 
 Os links acima são do ambiente local. Consulte os detalhes nos READMEs do [VEREDAS-Core](../VEREDAS-Core/README.md) e da [VEREDAS-PWA](../VEREDAS-PWA/README.md).
+
+### Mural e Hub configuráveis — instalação e manutenção
+
+Estas orientações se aplicam à candidata da [issue #82](https://github.com/sertaodigitalorg/VEREDAS/issues/82); o Hub depende da integração e publicação do [PR #23 do Core](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/23).
+
+1. Antes de atualizar, identifique a versão instalada e a candidata, confirme backup recente e restauração isolada do PostgreSQL e preserve o volume existente. As revisões em `public_content_revision`, inclusive imagens institucionais do Hub, são dados municipais; não apague a tabela, o volume nem recarregue fixtures em uma base com dados.
+2. Examine o SQL de atualização Doctrine e o plano de migração e retorno revisado antes de aplicá-lo. Na primeira instalação, crie o esquema somente em banco vazio; na atualização, não use procedimento de criação de banco vazio sobre dados existentes. A troca da aplicação não restaura automaticamente o banco.
+3. Configure os quatro destinos do Hub por ambiente, sem alterar templates. No perfil remoto, siga as instruções de [configuração e retorno](../deploy/core/README.md) e o [roteiro de homologação](homologacao-icontainer.md). Confirme que o Compose efetivamente instalado encaminha as variáveis e preserve a configuração anterior.
+4. Após a publicação autorizada, confira em HTTPS o mural, o Hub e os quatro destinos, bem como login, permissões e apresentação. Com dados sintéticos e conta autorizada, valide prévia, salvamento, auditoria, restauração e persistência das personalizações. Não restaure os padrões sobre dados municipais sem autorização.
+5. Se o cartão indicar indisponibilidade, confira a configuração e o roteamento reais; não habilite endereços locais em homologação ou produção. Para retorno, use imagem e configuração anteriores e confirme compatibilidade com o banco; restauração de backup exige procedimento e autorização próprios e pode descartar alterações posteriores.
+
+Os fluxos de uso por Gestor e Time Técnico Operacional estão no [manual funcional oficial](https://docs.google.com/document/d/1Qz5FKruMFAfu6XgFbEFeb5F335fozN1o8owqgW0hWEY/edit). A homologação e o aceite permanecem pendentes.
 
 ### Acompanhamento de GPS e alertas
 
@@ -189,9 +207,10 @@ Execute os exemplos abaixo a partir da raiz do checkout.
 
 ### Edge não responde
 
-1. Executar `make -C VEREDAS-Edge status`
-2. Executar `make -C VEREDAS-Edge logs`
-3. Subir o serviço afetado com o alvo específico do Makefile.
+1. Confirmar que o produto central segue operante sem o Edge e registrar o impacto apenas nas funções embarcadas ou integradas.
+2. Executar `make -C VEREDAS-Edge status`
+3. Executar `make -C VEREDAS-Edge logs`
+4. Subir o serviço afetado com o alvo específico do Makefile.
 
 ### Falta de dados demo no Core
 
@@ -216,10 +235,10 @@ make cache-clear
 
 ## Sequência recomendada de implantação
 
-1. Clonar o workspace.
-2. Inicializar submódulos.
-3. Subir Core e Edge.
-4. Validar os endpoints de health.
+1. Clonar os repositórios da frente a implantar; usar o workspace com submódulos apenas para desenvolvimento ou validação integrada.
+2. Inicializar submódulos somente quando o cenário integrado exigir a composição completa.
+3. Subir Core e PWA para o produto central, sem Edge; subir o Edge separadamente apenas para a frente embarcada ou cenário integrado.
+4. Validar os endpoints de health da frente implantada e, no produto central, a operação sem Edge.
 5. Confirmar login com usuário demo.
 6. Criar usuários definitivos quando necessário.
 7. Entregar o ambiente ao operador funcional.

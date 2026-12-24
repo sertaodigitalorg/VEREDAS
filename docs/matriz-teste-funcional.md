@@ -15,9 +15,9 @@ Padronizar a execucao dos testes funcionais do workspace em formato de planilha 
 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
-| GER-01 | Workspace | Clonar o workspace com submodulos ou executar `git submodule update --init --recursive`. | Workspace completo disponivel com `VEREDAS-Core` e `VEREDAS-Edge`. |  | Pendente |
-| GER-02 | Subida | Executar `make up-all` na raiz do checkout. | Core, Edge e PWA sobem sem erro fatal. |  | Pendente |
-| GER-03 | Health | Validar `http://localhost:8000/health` e `http://localhost:9080/health`. | Ambos os endpoints respondem corretamente. |  | Pendente |
+| GER-01 | Workspace | Clonar os repositorios da frente a validar; usar submodulos apenas para cenario integrado opcional. | Frente central disponivel com `VEREDAS-Core` e `VEREDAS-PWA`, sem exigir `VEREDAS-Edge`; frente embarcada disponivel separadamente quando aplicavel. |  | Pendente |
+| GER-02 | Subida | Subir Core e PWA pelos respectivos Makefiles para a frente central; executar `make up-all` na raiz do checkout apenas para validacao integrada opcional. | Produto central sobe e opera sem Edge; cenario integrado, quando executado, sobe sem erro fatal. |  | Pendente |
+| GER-03 | Health | Validar `http://localhost:8000/health` na frente central e, somente na frente embarcada ou em cenario integrado, `http://localhost:9080/health`. | Endpoint central responde sem Edge; endpoint embarcado responde quando aplicavel. |  | Pendente |
 | GER-04 | Login | Abrir `http://localhost:8000/pt_BR/login`. | Tela de login renderizada sem quebra visual. |  | Pendente |
 | GER-05 | Usuario demo | Entrar com `jane_admin / kitten`. | Login concluido com sessao autenticada no Core. |  | Pendente |
 | GER-06 | Perfil | Abrir `/pt_BR/profile/edit` e atualizar nome e email. | Perfil salvo com mensagem de sucesso. |  | Pendente |
@@ -62,7 +62,7 @@ Padronizar a execucao dos testes funcionais do workspace em formato de planilha 
 | --- | --- | --- | --- | --- | --- |
 | FIN-01 | Consolidacao | Revisar todos os itens com status preenchido. | Nenhuma linha fica sem resultado registrado. |  | Pendente |
 | FIN-02 | Evidencias | Anexar prints, URLs testadas e observacoes objetivas para falhas ou ressalvas. | Execucao rastreavel e reaproveitavel para nova rodada de QA. |  | Pendente |
-| FIN-03 | Proximo passo | Encaminhar os itens falhos para ajuste ou prosseguir para os testes integrados Core-Edge. | Handoff claro entre teste funcional e correcao tecnica. |  | Pendente |
+| FIN-03 | Proximo passo | Encaminhar os itens falhos para ajuste e, somente quando aplicavel, prosseguir para testes embarcados ou integrados Core-PWA-Edge. | Handoff claro entre teste funcional e correcao tecnica, sem transformar cenario integrado em pre-requisito da frente central. |  | Pendente |
 
 ## Referencias de apoio
 
