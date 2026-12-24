@@ -20,8 +20,15 @@ jobs:
     timeout-minutes: 30
     outputs:
       image-id: ${{ steps.identificar.outputs.id }}
+      manager-image-id: ${{ steps.identificar.outputs.manager-id }}
+      candidate-tree: ${{ steps.identificar.outputs.candidate-tree }}
+      component-refs: ${{ steps.identificar.outputs.component-refs }}
+      package-sha256: ${{ steps.identificar.outputs.package-sha256 }}
+      deployment-script-sha256: ${{ steps.identificar.outputs.deployment-script-sha256 }}
+      deployment-operational-sha256: ${{ steps.identificar.outputs.deployment-operational-sha256 }}
     env:
       CORE_IMAGE: veredas-core-homologacao:${{ github.sha }}
+      PWA_MANAGER_IMAGE: veredas-pwa-gestor:${{ github.sha }}
       POSTGRES_IMAGE: postgres:16
       POSTGRES_PASSWORD: senha-sintetica-ci
       APP_SECRET: segredo-sintetico-ci
@@ -34,15 +41,62 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Validar configuração pública do Hub
+        run: bash deploy/core/tests/test-configuracao-hub.sh
+
+      - name: Validar baseline Doctrine antes do build (CD-02)
+        run: python3 .github/scripts/validar_core_doctrine.py --root VEREDAS-Core/apps/core-web
+
       - name: Construir imagem da revisão
         run: docker build -f deploy/core/Dockerfile -t "$CORE_IMAGE" .
 
-      - name: Validar esquema e HTTP com dados sintéticos
+      - name: Construir imagem do Portal do Gestor
+        run: |
+          index=VEREDAS-PWA/projects/pwa-monitor/src/index.html
+          grep -Fq '<base href="/">' "$index"
+          sed -i 's|<base href="/">|<base href="/canais/gestor/">|' "$index"
+          docker build --build-arg APP_NAME=pwa-monitor --build-arg PORTAL_ROLE=manager \
+            -t "$PWA_MANAGER_IMAGE" VEREDAS-PWA
+          docker run -d --name gestor-validacao "$PWA_MANAGER_IMAGE"
+          trap 'docker rm -f gestor-validacao >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 30); do
+            if html=$(docker exec gestor-validacao wget -q -O - http://127.0.0.1/); then
+              grep -Fq 'data-portal="manager"' <<< "$html"
+              grep -Fq '<base href="/canais/gestor/">' <<< "$html"
+              bundle=$(grep -oE 'main-[A-Za-z0-9_-]+\.js' <<< "$html" | head -1)
+              docker exec gestor-validacao test -s "/usr/share/nginx/html/$bundle"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo 'A imagem do Portal do Gestor não ficou disponível.' >&2
+          exit 1
+
+      - name: Validar baseline Doctrine dentro da imagem (CD-02)
+        run: |
+          extraido="$RUNNER_TEMP/core-image"
+          mkdir -p "$extraido"
+          container=$(docker create "$CORE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker cp "$container:/app/config" "$extraido/config"
+          docker cp "$container:/app/migrations" "$extraido/migrations"
+          docker run --rm -e APP_ENV=prod -e APP_DEBUG=0 \
+            -e APP_SECRET=segredo-sintetico-ci \
+            -e DATABASE_URL='postgresql://veredas:senha-sintetica-ci@db:5432/veredas?serverVersion=16&charset=utf8' \
+            "$CORE_IMAGE" php bin/console debug:config doctrine_migrations --no-interaction \
+            > "$RUNNER_TEMP/doctrine-migrations-efetiva.yaml"
+          python3 .github/scripts/validar_core_doctrine.py --root "$extraido" \
+            --effective-config "$RUNNER_TEMP/doctrine-migrations-efetiva.yaml"
+
+      - name: Validar migrations, esquema e HTTP com dados sintéticos
         run: |
           compose=(docker compose -f deploy/core/compose.yaml)
           "${compose[@]}" up -d --wait --wait-timeout 120 db
           "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
-            php bin/console doctrine:schema:create --no-interaction
+            php bin/console doctrine:migrations:migrate --no-interaction
+          "${compose[@]}" exec -T db psql -U veredas -d veredas -tAc \
+            "SELECT version FROM doctrine_migration_versions ORDER BY version" \
+            | grep -F 'Version20261211115830'
           "${compose[@]}" run --rm --no-deps --user www-data -T core-web \
             php bin/console doctrine:schema:validate --no-interaction
           "${compose[@]}" up -d --wait --wait-timeout 150 core-web
@@ -54,14 +108,37 @@ jobs:
         if: github.event_name == 'push' && github.repository == 'sertaodigitalorg/VEREDAS'
         run: |
           image_id=$(docker image inspect --format '{{.Id}}' "$CORE_IMAGE")
-          printf 'Imagem validada: %s (%s)\n' "$CORE_IMAGE" "$image_id"
-          printf 'id=%s\n' "$image_id" >> "$GITHUB_OUTPUT"
-          docker image save "$CORE_IMAGE" | gzip -1 > "$RUNNER_TEMP/core.tar.gz"
+          manager_image_id=$(docker image inspect --format '{{.Id}}' "$PWA_MANAGER_IMAGE")
+          candidate_tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          core_ref=$(git ls-tree "$GITHUB_SHA" VEREDAS-Core | awk '{print $3}')
+          pwa_ref=$(git ls-tree "$GITHUB_SHA" VEREDAS-PWA | awk '{print $3}')
+          edge_ref=$(git ls-tree "$GITHUB_SHA" VEREDAS-Edge | awk '{print $3}')
+          [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$manager_image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$candidate_tree" =~ ^[0-9a-f]{40}$ && "$core_ref" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$pwa_ref" =~ ^[0-9a-f]{40}$ && "$edge_ref" =~ ^[0-9a-f]{40}$ ]]
+          printf 'Imagens validadas: %s (%s), %s (%s)\n' "$CORE_IMAGE" "$image_id" "$PWA_MANAGER_IMAGE" "$manager_image_id"
+          {
+            printf 'id=%s\n' "$image_id"
+            printf 'manager-id=%s\n' "$manager_image_id"
+            printf 'candidate-tree=%s\n' "$candidate_tree"
+            printf 'component-refs={"VEREDAS-Core":"%s","VEREDAS-PWA":"%s","VEREDAS-Edge":"%s"}\n' "$core_ref" "$pwa_ref" "$edge_ref"
+            docker image save "$CORE_IMAGE" "$PWA_MANAGER_IMAGE" | gzip -1 > "$RUNNER_TEMP/core.tar.gz"
+            package_sha256="sha256:$(sha256sum "$RUNNER_TEMP/core.tar.gz" | awk '{print $1}')"
+            deployment_script_sha256="sha256:$(sha256sum deploy/core/publicar-homologacao.sh | awk '{print $1}')"
+            deployment_operational_sha256=$(bash deploy/core/identidade-operacional.sh digest)
+            [[ "$package_sha256" =~ ^sha256:[0-9a-f]{64}$ ]]
+            [[ "$deployment_script_sha256" =~ ^sha256:[0-9a-f]{64}$ ]]
+            [[ "$deployment_operational_sha256" =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf 'package-sha256=%s\n' "$package_sha256"
+            printf 'deployment-script-sha256=%s\n' "$deployment_script_sha256"
+            printf 'deployment-operational-sha256=%s\n' "$deployment_operational_sha256"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.identificar.outcome == 'success'
         with:
-          name: core-${{ github.sha }}
+          name: core-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/core.tar.gz
           if-no-files-found: error
           compression-level: 0
@@ -85,7 +162,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: core-${{ github.sha }}
+          name: core-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}
 
       - name: Conferir a revisão atual de integration
@@ -99,6 +176,7 @@ jobs:
           fi
 
       - name: Enviar a imagem pelo canal SSH restrito
+        id: implantacao
         if: steps.revisao.outputs.publicar == 'true'
         env:
           SSH_HOST: ${{ vars.ICP_SSH_HOST }}
@@ -107,22 +185,204 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.ICP_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.ICP_SSH_KNOWN_HOSTS }}
           IMAGE_ID: ${{ needs.validar-core.outputs.image-id }}
+          MANAGER_IMAGE_ID: ${{ needs.validar-core.outputs.manager-image-id }}
+          PACKAGE_SHA256: ${{ needs.validar-core.outputs.package-sha256 }}
+          DEPLOYMENT_SCRIPT_SHA256: ${{ needs.validar-core.outputs.deployment-script-sha256 }}
+          DEPLOYMENT_OPERATIONAL_SHA256: ${{ needs.validar-core.outputs.deployment-operational-sha256 }}
         run: |
+          set -euo pipefail
           : "${SSH_HOST:?Configure ICP_SSH_HOST no ambiente homologacao}"
           : "${SSH_USER:?Configure ICP_SSH_USER no ambiente homologacao}"
           : "${SSH_PRIVATE_KEY:?Configure ICP_SSH_KEY no ambiente homologacao}"
           : "${SSH_KNOWN_HOSTS:?Configure ICP_SSH_KNOWN_HOSTS no ambiente homologacao}"
           [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$PACKAGE_SHA256" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$MANAGER_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$DEPLOYMENT_SCRIPT_SHA256" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$DEPLOYMENT_OPERATIONAL_SHA256" =~ ^sha256:[0-9a-f]{64}$ ]]
+          actual_package_sha256="sha256:$(sha256sum "$RUNNER_TEMP/core.tar.gz" | awk '{print $1}')"
+          if [[ "$actual_package_sha256" != "$PACKAGE_SHA256" ]]; then
+            echo 'O pacote baixado diverge do checksum produzido no build.' >&2
+            exit 1
+          fi
           umask 077
           ssh_config=$(mktemp -d)
           trap 'rm -f -- "$ssh_config/key" "$ssh_config/known_hosts"; rmdir -- "$ssh_config"' EXIT
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_config/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_config/known_hosts"
           unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          receipt="$RUNNER_TEMP/implantacao-recibo.json"
           {
-            printf '%s %s\n' "$GITHUB_SHA" "$IMAGE_ID"
+            printf '%s %s %s %s %s %s\n' "$GITHUB_SHA" "$IMAGE_ID" "$MANAGER_IMAGE_ID" "$PACKAGE_SHA256" "$DEPLOYMENT_SCRIPT_SHA256" "$DEPLOYMENT_OPERATIONAL_SHA256"
             cat "$RUNNER_TEMP/core.tar.gz"
           } | ssh -T -p "$SSH_PORT" -i "$ssh_config/key" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$ssh_config/known_hosts" -o ConnectTimeout=15 \
-            -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -- "$SSH_USER@$SSH_HOST"
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -- "$SSH_USER@$SSH_HOST" \
+            > "$receipt"
+          python3 - "$receipt" "$GITHUB_SHA" "$IMAGE_ID" "$MANAGER_IMAGE_ID" "$PACKAGE_SHA256" "$DEPLOYMENT_SCRIPT_SHA256" "$DEPLOYMENT_OPERATIONAL_SHA256" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          receipt_path, release, image_id, manager_image_id, package_sha256, script_sha256, operational_sha256 = sys.argv[1:]
+          raw = Path(receipt_path).read_text(encoding='utf-8')
+          lines = [line for line in raw.splitlines() if line.strip()]
+          assert len(lines) == 1, 'recibo de implantacao deve ser um unico JSON'
+          receipt = json.loads(lines[0])
+          expected_fields = {
+              'status', 'release', 'image_id', 'manager_image_id', 'package_sha256',
+              'deployment_contract_version', 'deployment_script_sha256',
+              'deployment_operational_sha256',
+              'migrations_result', 'migration_versions',
+              'healthcheck_result', 'login_result', 'gateway_result',
+              'pwa_result', 'db_volume', 'checklist_volume', 'components',
+          }
+          assert isinstance(receipt, dict) and set(receipt) == expected_fields
+          assert receipt['status'] == 'success'
+          assert receipt['release'] == release
+          assert receipt['image_id'] == image_id
+          assert receipt['manager_image_id'] == manager_image_id
+          assert receipt['package_sha256'] == package_sha256
+          assert receipt['deployment_contract_version'] == 4
+          assert receipt['deployment_script_sha256'] == script_sha256
+          assert receipt['deployment_operational_sha256'] == operational_sha256
+          assert receipt['migrations_result'] == 'success'
+          assert receipt['healthcheck_result'] == 'success'
+          assert receipt['login_result'] == 'success'
+          assert receipt['gateway_result'] == 'success'
+          assert receipt['pwa_result'] == 'manager-deployed'
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]+', receipt['db_volume'])
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]+', receipt['checklist_volume'])
+          assert receipt['db_volume'] != receipt['checklist_volume']
+          components = receipt['components']
+          assert set(components) == {'core', 'gateway', 'postgres', 'pwas'}
+          assert components['core'] == {'state': 'deployed', 'image_id': image_id}
+          assert set(components['pwas']) == {'aluno', 'motorista', 'supervisor', 'gestor'}
+          for name in ('gateway', 'postgres'):
+              assert components[name]['state'] == 'preserved'
+              assert re.fullmatch(r'sha256:[0-9a-f]{64}', components[name]['image_id'])
+          for value in (components['pwas'][name] for name in ('aluno', 'motorista', 'supervisor')):
+              assert value['state'] == 'preserved'
+              assert re.fullmatch(r'sha256:[0-9a-f]{64}', value['image_id'])
+          assert components['pwas']['gestor'] == {'state': 'deployed', 'image_id': manager_image_id}
+          versions = receipt['migration_versions']
+          assert isinstance(versions, list) and versions
+          assert len(versions) == len(set(versions))
+          assert all(isinstance(v, str) and re.fullmatch(r'DoctrineMigrations\\[A-Za-z0-9_]+', v) for v in versions)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f"deployment-script-sha256={receipt['deployment_script_sha256']}\n")
+              output.write(f"deployment-operational-sha256={receipt['deployment_operational_sha256']}\n")
+              output.write('components-json=' + json.dumps(components, separators=(',', ':')) + '\n')
+              output.write(f"db-volume={receipt['db_volume']}\n")
+              output.write(f"checklist-volume={receipt['checklist_volume']}\n")
+              output.write('migration-versions-json=' + json.dumps(versions, separators=(',', ':')) + '\n')
+              output.write(f"deployment-result={receipt['status']}\n")
+              output.write(f"migrations-result={receipt['migrations_result']}\n")
+              output.write(f"healthcheck-result={receipt['healthcheck_result']}\n")
+              output.write(f"login-result={receipt['login_result']}\n")
+              output.write(f"gateway-result={receipt['gateway_result']}\n")
+              output.write(f"pwa-result={receipt['pwa_result']}\n")
+          print(f"Recibo de implantacao validado para {release}: {len(versions)} migration(s) registrada(s).")
+          PY
+
+      - name: Gerar manifesto da homologação (CD-05)
+        id: manifesto
+        if: steps.revisao.outputs.publicar == 'true'
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+          CANDIDATE_TREE: ${{ needs.validar-core.outputs.candidate-tree }}
+          COMPONENT_REFS: ${{ needs.validar-core.outputs.component-refs }}
+          IMAGE_ID: ${{ needs.validar-core.outputs.image-id }}
+          MANAGER_IMAGE_ID: ${{ needs.validar-core.outputs.manager-image-id }}
+          PACKAGE_SHA256: ${{ needs.validar-core.outputs.package-sha256 }}
+          DEPLOYMENT_SCRIPT_SHA256: ${{ steps.implantacao.outputs.deployment-script-sha256 }}
+          DEPLOYMENT_OPERATIONAL_SHA256: ${{ steps.implantacao.outputs.deployment-operational-sha256 }}
+          COMPONENTS: ${{ steps.implantacao.outputs.components-json }}
+          DB_VOLUME: ${{ steps.implantacao.outputs.db-volume }}
+          CHECKLIST_VOLUME: ${{ steps.implantacao.outputs.checklist-volume }}
+          MIGRATION_VERSIONS: ${{ steps.implantacao.outputs.migration-versions-json }}
+          DEPLOYMENT_RESULT: ${{ steps.implantacao.outputs.deployment-result }}
+          MIGRATIONS_RESULT: ${{ steps.implantacao.outputs.migrations-result }}
+          HEALTHCHECK_RESULT: ${{ steps.implantacao.outputs.healthcheck-result }}
+          LOGIN_RESULT: ${{ steps.implantacao.outputs.login-result }}
+          GATEWAY_RESULT: ${{ steps.implantacao.outputs.gateway-result }}
+          PWA_RESULT: ${{ steps.implantacao.outputs.pwa-result }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          sha = re.compile(r"^[0-9a-f]{40}$")
+          digest = re.compile(r"^sha256:[0-9a-f]{64}$")
+          refs = json.loads(os.environ["COMPONENT_REFS"])
+          migration_versions = json.loads(os.environ["MIGRATION_VERSIONS"])
+          components = json.loads(os.environ["COMPONENTS"])
+          manifest = {
+              "schema_version": 4,
+              "repository": "sertaodigitalorg/VEREDAS",
+              "candidate_sha": os.environ["CANDIDATE_SHA"],
+              "candidate_tree": os.environ["CANDIDATE_TREE"],
+              "component_refs": refs,
+              "workflow_run_id": int(os.environ["WORKFLOW_RUN_ID"]),
+              "run_attempt": int(os.environ["RUN_ATTEMPT"]),
+              "artifact_identity_type": "docker-image-id",
+              "artifact_identity": os.environ["IMAGE_ID"],
+              "package_sha256": os.environ["PACKAGE_SHA256"],
+              "deployment_contract_version": 4,
+              "manager_image_id": os.environ["MANAGER_IMAGE_ID"],
+              "deployment_script_sha256": os.environ["DEPLOYMENT_SCRIPT_SHA256"],
+              "deployment_operational_sha256": os.environ["DEPLOYMENT_OPERATIONAL_SHA256"],
+              "components": components,
+              "db_volume": os.environ["DB_VOLUME"],
+              "checklist_volume": os.environ["CHECKLIST_VOLUME"],
+              "migration_versions": migration_versions,
+              "build_result": "success",
+              "deployment_result": os.environ["DEPLOYMENT_RESULT"],
+              "migrations_result": os.environ["MIGRATIONS_RESULT"],
+              "healthcheck_result": os.environ["HEALTHCHECK_RESULT"],
+              "login_result": os.environ["LOGIN_RESULT"],
+              "gateway_result": os.environ["GATEWAY_RESULT"],
+              "pwa_result": os.environ["PWA_RESULT"],
+              "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          assert sha.fullmatch(manifest["candidate_sha"])
+          assert sha.fullmatch(manifest["candidate_tree"])
+          assert set(refs) == {"VEREDAS-Core", "VEREDAS-PWA", "VEREDAS-Edge"}
+          assert all(sha.fullmatch(value) for value in refs.values())
+          assert digest.fullmatch(manifest["artifact_identity"])
+          assert digest.fullmatch(manifest["manager_image_id"])
+          assert digest.fullmatch(manifest["package_sha256"])
+          assert digest.fullmatch(manifest["deployment_script_sha256"])
+          assert digest.fullmatch(manifest["deployment_operational_sha256"])
+          assert isinstance(migration_versions, list) and migration_versions
+          assert len(migration_versions) == len(set(migration_versions))
+          assert all(re.fullmatch(r"DoctrineMigrations\\[A-Za-z0-9_]+", v) for v in migration_versions)
+          assert manifest["deployment_result"] == "success"
+          assert manifest["migrations_result"] == "success"
+          assert manifest["healthcheck_result"] == "success"
+          assert manifest["login_result"] == "success"
+          assert manifest["gateway_result"] == "success"
+          assert manifest["pwa_result"] == "manager-deployed"
+          assert manifest["db_volume"] != manifest["checklist_volume"]
+          assert set(components) == {"core", "gateway", "postgres", "pwas"}
+          assert manifest["workflow_run_id"] > 0 and manifest["run_attempt"] >= 1
+          path = Path(os.environ["RUNNER_TEMP"]) / "homologacao-manifesto.json"
+          path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(f"Manifesto gerado para a candidata {manifest['candidate_sha']}")
+          PY
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.manifesto.outcome == 'success'
+        with:
+          name: homologacao-manifesto-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/homologacao-manifesto.json
+          if-no-files-found: error
+          retention-days: 90
