@@ -1,72 +1,45 @@
 services:
-  pwa-hub:
-    image: ${PWA_HUB_IMAGE:?Defina a imagem do PWA Hub no manifesto da release}
+  aluno:
+    image: ${PWA_ALUNO_IMAGE:?Defina a imagem validada do PWA Aluno}
     pull_policy: never
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PWA_HUB_HTTP_PORT:-18400}:80"
-    healthcheck:
+    networks:
+      frontend:
+        aliases: [veredas-pwa-aluno]
+    healthcheck: &pwa-health
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 15s
       timeout: 3s
-      retries: 5
+      retries: 8
 
-  pwa-aluno:
-    image: ${PWA_STUDENT_IMAGE:?Defina a imagem do Portal do Aluno no manifesto da release}
+  motorista:
+    image: ${PWA_MOTORISTA_IMAGE:?Defina a imagem validada do PWA Motorista}
     pull_policy: never
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PWA_STUDENT_HTTP_PORT:-18401}:80"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
+    networks:
+      frontend:
+        aliases: [veredas-pwa-motorista]
+    healthcheck: *pwa-health
 
-  pwa-motorista:
-    image: ${PWA_DRIVER_IMAGE:?Defina a imagem da PWA Motorista no manifesto da release}
+  supervisor:
+    image: ${PWA_SUPERVISOR_IMAGE:?Defina a imagem validada do PWA Supervisor}
     pull_policy: never
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PWA_DRIVER_HTTP_PORT:-18402}:80"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
+    networks:
+      frontend:
+        aliases: [veredas-pwa-supervisor]
+    healthcheck: *pwa-health
 
-  pwa-supervisor:
-    image: ${PWA_SUPERVISOR_IMAGE:?Defina a imagem da PWA Supervisor no manifesto da release}
+  gestor:
+    image: ${PWA_GESTOR_IMAGE:?Defina a imagem validada do PWA Gestor}
     pull_policy: never
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PWA_SUPERVISOR_HTTP_PORT:-18403}:80"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
+    networks:
+      frontend:
+        aliases: [veredas-pwa-gestor]
+    healthcheck: *pwa-health
 
-  pwa-paciente:
-    image: ${PWA_PATIENT_IMAGE:?Defina a imagem da PWA Paciente no manifesto da release}
-    pull_policy: never
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PWA_PATIENT_HTTP_PORT:-18404}:80"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
-
-  pwa-gestor:
-    image: ${PWA_MANAGER_IMAGE:?Defina a imagem do Portal do Gestor no manifesto da release}
-    pull_policy: never
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${PWA_MANAGER_HTTP_PORT:-18405}:80"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
+networks:
+  frontend:
+    name: ${HOMOLOGACAO_FRONTEND_NETWORK:?Defina a rede frontend compartilhada}
+    external: true
