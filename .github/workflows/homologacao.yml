@@ -52,12 +52,19 @@ jobs:
 
       - name: Construir imagem do Portal do Gestor
         run: |
+          index=VEREDAS-PWA/projects/pwa-monitor/src/index.html
+          grep -Fq '<base href="/">' "$index"
+          sed -i 's|<base href="/">|<base href="/canais/gestor/">|' "$index"
           docker build --build-arg APP_NAME=pwa-monitor --build-arg PORTAL_ROLE=manager \
             -t "$PWA_MANAGER_IMAGE" VEREDAS-PWA
           docker run -d --name gestor-validacao "$PWA_MANAGER_IMAGE"
           trap 'docker rm -f gestor-validacao >/dev/null 2>&1 || true' EXIT
           for _ in $(seq 1 30); do
-            if docker exec gestor-validacao wget -q -O - http://127.0.0.1/ | grep -q 'data-portal="manager"'; then
+            if html=$(docker exec gestor-validacao wget -q -O - http://127.0.0.1/); then
+              grep -Fq 'data-portal="manager"' <<< "$html"
+              grep -Fq '<base href="/canais/gestor/">' <<< "$html"
+              bundle=$(grep -oE 'main-[A-Za-z0-9_-]+\.js' <<< "$html" | head -1)
+              docker exec gestor-validacao test -s "/usr/share/nginx/html/$bundle"
               exit 0
             fi
             sleep 1

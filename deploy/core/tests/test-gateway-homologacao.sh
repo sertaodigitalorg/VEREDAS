@@ -33,12 +33,13 @@ server {
     listen 80;
     location = /health { return 200 '{"status":"ok"}'; }
     location = /pt_BR/login { return 200 'login'; }
+    location = /main-test.js { return 200 'manager-bundle'; }
     location / { return 200 'core'; }
 }
 NGINX
 
 network=$(docker network create "veredas-gateway-test-$$-$RANDOM")
-core=$(docker run --pull never --rm -d --network "$network" --network-alias core-web \
+core=$(docker run --pull never --rm -d --network "$network" --network-alias core-web --network-alias veredas-pwa-gestor \
     --mount "type=bind,source=$directory/core.conf,destination=/etc/nginx/conf.d/default.conf,readonly" "$image")
 gateway=$(docker run --pull never --rm -d --network "$network" \
     --mount "type=bind,source=$root/deploy/core/gateway-homologacao.conf,destination=/etc/nginx/conf.d/default.conf,readonly" \
@@ -69,6 +70,7 @@ if [[ $ready != true ]]; then
 fi
 
 check 80 /health 503
+check 80 /canais/gestor/main-test.js 503
 check 8081 /health 200
 check 8081 /pt_BR/login 200
 check 8081 /qualquer 404
@@ -80,6 +82,8 @@ if [[ $status != 403 ]]; then
 fi
 printf 'open\n' > "$directory/open"
 check 80 /health 200
+bundle=$(docker exec "$gateway" wget -q -O - http://127.0.0.1/canais/gestor/main-test.js)
+[[ $bundle == manager-bundle ]] || { echo 'O gateway perdeu o caminho do JS do Gestor.' >&2; exit 1; }
 rm -- "$directory/open"
 check 80 /health 503
 docker restart "$gateway" > /dev/null
