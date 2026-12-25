@@ -48,3 +48,7 @@ Veja o registro por etapa em [Governança de publicação](../docs/governanca-pu
 ## SDKA bootstrap
 
 Read and apply [AGENTS.md](../AGENTS.md) before work; preserve the local operational rules above. Resolve product Skill activation through the SDKA index.
+
+## Definition of Done e gate local (#83)
+
+Toda entrega em desenvolvimento deve observar [DoD e gate local](../docs/definition-of-done-gate-local.md): branch `<tipo>/issue-<numero>-<descricao>` partindo de `community`, PR com número e título da issue central, linha `Issues: #<numero>` para destino `community` e cobertura de testes/documentação aplicável. Evidencie o SHA exato. Testes falhos, pulados ou não executados bloqueiam aprovação; não exigir smoke HTTPS antes do deploy autorizado. Preservar checks, revisões, #45 e o MASTER de cada fonte.
