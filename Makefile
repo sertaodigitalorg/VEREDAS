@@ -1,4 +1,7 @@
-.PHONY: up-all down-all restart-all status-all logs-all core edge pwa up-pwa down-pwa status-pwa logs-pwa test-deploy test-deploy-contract test-deploy-integration
+.PHONY: up-all down-all restart-all status-all logs-all core edge pwa up-pwa down-pwa status-pwa logs-pwa validate-governance test-deploy test-deploy-contract test-deploy-integration
+
+validate-governance:
+	python3 scripts/validate-governance-docs.py
 
 up-all:
 	$(MAKE) -C VEREDAS-Core up-all

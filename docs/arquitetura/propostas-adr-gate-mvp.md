@@ -1,5 +1,7 @@
 # Propostas de ADR por componente — gate MVP
 
+> **Atualização de 25/12/2026 — CD-06.03:** o perfil operacional mínimo e a publicação coordenada foram implementados nos ADRs [0004](adr-0004-publicador-transacional-contrato-v3.md) (histórico) e [0005](adr-0005-publicador-transacional-contrato-v4-gestor.md) (contrato v4). O Edge permanece independente e opcional. A publicação real comprovada está registrada na [atualização das evidências do gate](../technical-decision-gate-validacao-2026-12-13.md#atualização-de-25122026--cd-0603). Os textos abaixo preservam as propostas de dezembro e não devem ser interpretados como descrição corrente do runtime, nem como aprovação das propostas de RBAC, hierarquia, sessões ou sincronização offline. O próximo aceite é funcional (CD-07), com dados sintéticos. Cópia externa, retenção e expurgo seguem adiados; GOV-04 permanece PARTIAL e a sincronização institucional PENDING_SYNC.
+
 **Estado:** rascunhos para revisão, sem decisão aprovada ou autorização de implementação. Os ADRs definitivos devem ser revisados nos repositórios responsáveis. Referências: [gate #2](https://github.com/sertaodigitalorg/VEREDAS/issues/2), [revisão #6](https://github.com/sertaodigitalorg/VEREDAS/issues/6) e [validação local](../technical-decision-gate-validacao-2026-12-13.md). Não substituem o [ADR de monitoramento e checklists](adr-0002-monitoramento-e-checklists.md).
 
 ## Workspace — perfil mínimo, HTTPS e recuperação

@@ -2,6 +2,40 @@
 
 Proposta para revisão na [issue #2](https://github.com/sertaodigitalorg/VEREDAS/issues/2). Complementa o [gate técnico](technical-decision-gate-mvp-1.0.md).
 
+
+## Atualização de 25/12/2026 — CD-06.03
+
+**Parecer:** PASS para a primeira publicação automática real em homologação; gate funcional do MVP municipal (#2) permanece **PARTIAL**, com GO para preparar CD-07. As evidências de 13/12 abaixo são históricas e continuam válidas apenas para seus SHAs e ambientes originais. Não repetir campanhas comprovadas.
+
+### Evidências operacionais da candidata publicada
+
+Fonte primária: [Homologação VEREDAS, execução 51760256588, tentativa 2](https://github.com/sertaodigitalorg/VEREDAS/actions/runs/51760256588/attempts/2), concluída com sucesso em 25/12/2026. [Job de build e validação](https://github.com/sertaodigitalorg/VEREDAS/actions/runs/51760256588/job/160049921011) e [job de publicação](https://github.com/sertaodigitalorg/VEREDAS/actions/runs/51760256588/job/160051120619) aprovados. O [manifesto schema 4](https://github.com/sertaodigitalorg/VEREDAS/actions/runs/51760256588/artifacts/17842169300) foi gerado e publicado pelo workflow.
+
+- SHA exato do Hub publicado: `950b89e77a1bc2d60e21df294040ed4a8be1164d` (integration).
+- Gitlink Core: `7c2b6d5103ef202dca7a3dad4e025c1c45ec7208`; PWA: `d950b632bdde6e117d80a2fad6cd7daeef503eb8`; Edge: `ec1c64b5236d97305c1edb900e32e07a98f015fa` (composição histórica da candidata, não novos ponteiros).
+- Identidade operacional v4: `sha256:aec2e76f54e9860933b4fb02daa7f6dacd46ef0692c9493e2ab9d4a45c7cdf5c`.
+- Image ID Core: `sha256:3ff772a724f6ba6776c4527a08edf7387007de25e280994612fdcbe1cbac6ed2`.
+- Image ID Portal Gestor: `sha256:0e91f9d4fb0c127664ce918b0ade18f3b2767de71f4bc2d1337c12dd8dc28561`.
+
+| Critério | Resultado e limite |
+| --- | --- |
+| Perfil mínimo e CI/CD | PASS — Core, PostgreSQL, Gateway e quatro PWAs em homologação, sem dependência de Edge ou Ollama; Gateway é a entrada HTTP. O contrato v4 publica Core e Gestor, preservando Gateway, PostgreSQL e PWAs Aluno, Motorista e Supervisor. |
+| Banco e migrações | PASS — validação PostgreSQL/Doctrine e HTTP sintético no CI; simulação em clone isolado e validação no ambiente ativo. Três versões registradas, schema em sincronia e nenhuma migração pendente na candidata publicada. Não certifica migrações de PRs posteriores. |
+| Recuperação | PASS local — backup frio de banco e checklists com checksums, restauração isolada e simulação da candidata comprovados no log da CD-06.03. Cópia externa, retenção e expurgo adiados: CD-05.2B segue PARTIAL consolidada. Não comprova recuperação após perda da VPS nem restauração sobre banco ativo. |
+| Ativação | PASS — healthcheck, login e Gateway com resultado success no recibo; Core e Gestor saudáveis, acesso liberado após validação, recibo e manifesto schema 4 emitidos. Contenção observada no log de 10:40:18Z a 10:42:13Z (aprox. 115 segundos). |
+| Origem dos PWAs | O [PR PWA #21](https://github.com/sertaodigitalorg/VEREDAS-PWA/pull/21) consolidou a configuração de mesma origem HTTPS em community após a candidata publicada. Não confundir merge com nova publicação dos quatro PWAs. O aceite em aparelho físico, câmera e fluxos autenticados permanece pendente. |
+| Governança e distribuição | ADR-0004 histórico preservado; contrato v4 corrigido pelo [PR #128](https://github.com/sertaodigitalorg/VEREDAS/pull/128), com publicação realizada após [PR #130](https://github.com/sertaodigitalorg/VEREDAS/pull/130). GOV-04 PARTIAL; adoção em main não certificada. GitHub Native First, GitHub Free público e autonomia municipal preservados. |
+
+### Próxima decisão — CD-07 e consolidação
+
+- Consolidar PRs maduros na community de cada componente e atualizar os gitlinks do Hub em PR próprio, sem presumir que as novas árvores já estejam homologadas. Promover para integration somente após revisão e autorização operacional, com backup transacional, migrações afetadas e checks nativos.
+- Não classificar as issues #16, #17, #20, #22 e #24 como concluídas: [Core PR #40](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/40) permanece trabalho distinto de organização, RBAC e sessões operacionais. [Core PR #65](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/65) possui migração de frota distinta; os checks Doctrine dessas candidatas precisam ser aprovados antes de promoção. A evidência de concorrência histórica abaixo não representa um teste da nova candidata.
+- CD-07: validar com dados sintéticos os fluxos de administração, Gestor e PWAs, autorização por perfil, motorista, operação e checklists, inclusive celular físico e câmera, conforme escopo autorizado. Edge segue piloto independente, não bloqueante para a trilha mínima online.
+- Confirmação da baseline funcional no Drive e sincronização Acervo/GPT_SOURCE/Source Pack/SD-Knowledge continuam PENDING_SYNC. Não declarar o MVP funcional aprovado nem fechar a issue #2 antecipadamente.
+- Esta atualização é documental: não autoriza novo deploy, migration real, mudança de Rulesets, promoção para main ou intervenção na VPS. Nenhum teste real adicional foi executado para produzi-la.
+
+## Registro histórico — evidências de 13/12/2026
+
 ## Evidências locais
 
 | Verificação | Resultado |

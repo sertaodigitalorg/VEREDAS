@@ -23,3 +23,18 @@ Validações locais concluídas: ShellCheck sem avisos nos scripts alterados e n
 Estado: correção pronta para commit e push exclusivamente da branch corretiva e abertura de PR para `community`, com avaliação dos checks nativos. O validador schema 4 ainda não está adotado em `integration` e `main`; a candidata não aprova a si mesma. Merge, promoção para `integration` ou `main`, instalação v4 na VPS, deploy, migration real e alterações de Rulesets, variáveis remotas, secrets, credenciais, `authorized_keys` ou sudoers permanecem pendentes de autorização institucional específica.
 
 PENDING_SYNC: Acervo Institucional, GPT_SOURCE_VEREDAS, GPT_SOURCE_PACKS e SD-Knowledge.
+
+## Atualização de auditoria — issue #127 (2026-12-24)
+
+Esta atualização substitui, para o estado atual, o parágrafo “Estado” acima; os registros anteriores foram preservados como histórico.
+
+- O PR #128 foi mesclado em `community` em 2026-12-23T03:25:31Z, com head `ce5ef0ebc5f0f3d30634d5ac39fec4e15a189ccb` e merge commit `ba74b73afdeb90ae0e8c567b5ec8617a4bfa27df`. Todos os checks nativos registrados no PR passaram; `Publicar no iContainer` permaneceu `skipping` no contexto do PR.
+- Referências auditadas: `community` em `910c3de04b7b194ed2e6687073af3d409df8a61f`, `integration` em `e8efd54911caadb5c54aca1a08ac0a1e85c22898` e `main` em `b04d2487c4316021429b6bc3fe093f3747b66266`.
+- Depois do PR #128, os PRs #129, #121 e #114 também foram mesclados em `community`. O PR #130, de `community` para `integration`, permanece aberto e `BLOCKED` aguardando revisão, embora seus checks tenham passado; ele não foi aprovado nem mesclado nesta auditoria.
+- O validador schema 4 e os workflows do gate já estão presentes em `community` e `integration`, com os mesmos blobs nas duas branches. Eles ainda não estão adotados em `main`, onde esses arquivos não existem e o publicador permanece na versão anterior ao contrato v4. A candidata, portanto, ainda não pode aprovar a si mesma para promoção a `main`.
+- A identidade operacional histórica do conjunto corrigido no PR #128 permanece `sha256:6052c937ed685e749a3d42117ecba082a6a35e2cac187e90331f4cdce4d6fc33`. Após a alteração do Gateway no PR #129, a identidade recalculada dos blobs atuais de `community` e `integration` é `sha256:aec2e76f54e9860933b4fb02daa7f6dacd46ef0692c9493e2ab9d4a45c7cdf5c`.
+- Na verificação local desta auditoria, o Docker estava disponível (cliente e servidor 29.9.3), mas `jq`, ShellCheck e actionlint continuavam ausentes no PATH local. Isso não invalida as validações anteriormente registradas, mas deve continuar registrado como limitação local, sem declaração indevida de PASS para ferramentas não executadas nesta rodada.
+- Permanecem pendentes: adoção revisada do gate schema 4 em `main`; eventual inclusão autorizada de `Homologação da candidata exata` em `required_status_checks`; homologação real e instalação/atualização coordenada do conjunto v4 na VPS; deploy e migration reais; e qualquer alteração de Rulesets, variáveis remotas, secrets, credenciais, `authorized_keys` ou sudoers. Essas ações continuam dependentes de autorização institucional específica.
+- A issue #127 permanece aberta. Esta atualização documental não fecha a issue, não aprova nem mescla o PR #130, não promove branches e não executa deploy ou alteração na VPS.
+
+PENDING_SYNC: Acervo Institucional, GPT_SOURCE_VEREDAS, GPT_SOURCE_PACKS e SD-Knowledge.
