@@ -2,7 +2,7 @@
 
 Workspace operacional do VEREDAS, organizado em duas frentes complementares e com governanca compartilhada:
 
-- Plataforma central: `VEREDAS` como Hub, `VEREDAS-Core` com Symfony, administração observada em Twig/Bootstrap, PostgreSQL, Redis, MQTT e pgAdmin, e `VEREDAS-PWA` com os canais web/PWA independentes (aluno, motorista, monitor, paciente). O produto central deve poder ser instalado e executado sem o Edge.
+- Plataforma central: `VEREDAS` como Hub, `VEREDAS-Core` com Symfony, administração Twig/Bootstrap e PostgreSQL (Redis, MQTT, pgAdmin e IA no ambiente de desenvolvimento), e `VEREDAS-PWA` com os canais web/PWA independentes. O Compose de desenvolvimento inclui aluno, motorista, monitor, paciente e gestor; o perfil de homologação do Hub mantém aluno, motorista, supervisor e gestor. O produto central deve poder ser instalado e executado sem o Edge.
 - Plataforma embarcada: `VEREDAS-Edge`, com `local-api`, MQTT, SQLite embarcado, operacao offline e sincronizacao por APIs, protocolos e contratos versionados. O Edge possui build, instalacao, homologacao, versionamento e distribuicao proprios.
 
 A resolucao `edge-first` do PWA e opcional e deve manter fallback no Core web quando nao houver Edge disponivel.

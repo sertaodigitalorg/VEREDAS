@@ -8,7 +8,7 @@
 
 ## Architecture
 
-- `VEREDAS-Core` is the central platform: Symfony API, observed Twig/Bootstrap admin, PostgreSQL, Redis, MQTT, pgAdmin. TD-03 remains subject to technical review.
+- `VEREDAS-Core` is the central platform: Symfony API e administração Twig/Bootstrap com PostgreSQL. O ambiente de desenvolvimento oferece Redis, MQTT, pgAdmin e IA. O registro da arquitetura observada não substitui a revisão de TD-03.
 - `VEREDAS-Edge` is the embedded stack: Node local API, SQLite with WAL, MQTT.
 - `VEREDAS-PWA` is the web PWA hub: independent Angular PWAs for aluno, motorista, monitor e paciente with Edge-first and Core-web fallback.
 - Edge-to-Core sync must use the Core HTTP endpoint exposed by the Core stack.
@@ -48,3 +48,7 @@ Veja o registro por etapa em [Governança de publicação](../docs/governanca-pu
 ## SDKA bootstrap
 
 Read and apply [AGENTS.md](../AGENTS.md) before work; preserve the local operational rules above. Resolve product Skill activation through the SDKA index.
+
+## Definition of Done e gate local (#83)
+
+Toda entrega em desenvolvimento deve observar [DoD e gate local](../docs/definition-of-done-gate-local.md): branch `<tipo>/issue-<numero>-<descricao>` partindo de `community`, PR com número e título da issue central, linha `Issues: #<numero>` para destino `community` e cobertura de testes/documentação aplicável. Evidencie o SHA exato. Testes falhos, pulados ou não executados bloqueiam aprovação; não exigir smoke HTTPS antes do deploy autorizado. Preservar checks, revisões, #45 e o MASTER de cada fonte.
