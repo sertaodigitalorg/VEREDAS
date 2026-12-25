@@ -17,16 +17,15 @@ Executar um roteiro de teste ponta a ponta da Educacao, saindo de um ambiente ze
 
 1. Workspace completo clonado com submodulos.
 2. Docker Desktop e WSL operacionais.
-3. Execucao na raiz do workspace `c:/VEREDAS` ou `/mnt/c/VEREDAS`.
+3. Execucao na raiz do checkout do workspace no WSL.
 
 ## Preparacao do ambiente
 
 ### Etapa 1. Subir as stacks
 
-No WSL:
+No WSL, a partir da raiz do checkout:
 
 ```bash
-cd /mnt/c/VEREDAS
 make up-all
 ```
 

@@ -8,7 +8,7 @@
 
 ## Architecture
 
-- `VEREDAS-Core` is the central platform: Symfony API e administração Twig/Bootstrap com PostgreSQL. O ambiente de desenvolvimento oferece Redis, MQTT, pgAdmin e IA.
+- `VEREDAS-Core` is the central platform: Symfony API e administração Twig/Bootstrap com PostgreSQL. O ambiente de desenvolvimento oferece Redis, MQTT, pgAdmin e IA. O registro da arquitetura observada não substitui a revisão de TD-03.
 - `VEREDAS-Edge` is the embedded stack: Node local API, SQLite with WAL, MQTT.
 - `VEREDAS-PWA` is the web PWA hub: independent Angular PWAs for aluno, motorista, monitor e paciente with Edge-first and Core-web fallback.
 - Edge-to-Core sync must use the Core HTTP endpoint exposed by the Core stack.

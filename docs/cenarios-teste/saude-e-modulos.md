@@ -17,10 +17,9 @@ Executar um roteiro de teste ponta a ponta das telas de Saude, partindo de um am
 
 ### Etapa 1. Subir o ambiente do zero
 
-No WSL:
+No WSL, a partir da raiz do checkout:
 
 ```bash
-cd /mnt/c/VEREDAS
 make up-all
 ```
 
