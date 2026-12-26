@@ -268,11 +268,60 @@ initial_sequence_inventory=$(db_count "SELECT string_agg(c.relname, ',' ORDER BY
 [[ $initial_sequence_inventory == *core_user_id_seq* ]] || { echo 'Inventario inicial de sequencias PostgreSQL incompleto.' >&2; exit 1; }
 mkdir -p "$state"
 chmod 700 "$state"
-cat > "$state/migrations-ledger" <<'LEDGER'
+cat > "$directory/historical-ledger" <<'LEDGER'
 DoctrineMigrations\Version20261211115830	747287dd882d7297a0a86294c3ee9cfbbb6f18f20590d7ec4779b1a4c508412d
 DoctrineMigrations\Version20261214130000	e23df495d0fc0fa2b83c78122b5aaa0f0a66f2d3c698abbeb68e097b101cb906
 DoctrineMigrations\Version20261214211653	7696a46c29f3b35e76b5d6680e0db726d77895a56c993cb369a057910d7bd8b6
 LEDGER
+# O banco inicial executa todas as migrations da imagem anterior da fixture.
+# Derivar as entradas a partir dos bytes da imagem, nao do banco, e conferir
+# a correspondencia exata com o catalogo Doctrine antes de registrar o estado.
+docker run --pull never --rm --network none --read-only --entrypoint sh "$previous_id" -ec '
+  for file in /app/migrations/Version*.php; do
+    test -f "$file"
+    name=${file##*/}
+    digest=$(sha256sum "$file")
+    printf "%s\t%s\n" "DoctrineMigrations\\${name%.php}" "${digest%% *}"
+  done
+' | LC_ALL=C sort > "$directory/fixture-ledger"
+test -s "$directory/fixture-ledger"
+grep -Fxf "$directory/historical-ledger" "$directory/fixture-ledger" |
+  cmp -s "$directory/historical-ledger" - || { echo 'Hashes das tres migrations historicas divergiram na imagem.' >&2; exit 1; }
+cut -f1 "$directory/fixture-ledger" > "$directory/fixture-versions"
+db_count 'SELECT version FROM doctrine_migration_versions' | LC_ALL=C sort |
+  cmp -s "$directory/fixture-versions" - || { echo 'Banco inicial diverge das migrations da imagem da fixture.' >&2; exit 1; }
+cp "$directory/fixture-ledger" "$state/migrations-ledger"
+assert_fixture_migrations() {
+  db_count 'SELECT version FROM doctrine_migration_versions' | LC_ALL=C sort |
+    cmp -s "$directory/fixture-versions" - || { echo 'Conjunto de migrations da fixture foi alterado.' >&2; return 1; }
+  cmp -s "$directory/fixture-ledger" "$state/migrations-ledger" || { echo 'Ledger da fixture foi alterado.' >&2; return 1; }
+}
+
+# Prova direcionada do upgrade do estado de tres migrations ja registradas.
+# Banco separado, dentro do PostgreSQL descartavel; nao altera o banco do
+# cenario transacional nem pressupoe que uma versao mais antiga esteja aplicada.
+upgrade_db=veredas_upgrade_fixture
+upgrade_url="postgresql://veredas:$(sed -n 's/^POSTGRES_PASSWORD=//p' "$install/homologacao.env")@db:5432/$upgrade_db?serverVersion=16&charset=utf8"
+upgrade_console() {
+  CORE_IMAGE="$previous_id" compose run --rm --no-deps --user www-data -T \
+    -e "DATABASE_URL=$upgrade_url" core-web php bin/console "$@" --no-interaction
+}
+upgrade_sql() { docker exec "$(compose ps -q db)" psql -X -w -U veredas -d "$upgrade_db" -v ON_ERROR_STOP=1 -tAc "$1"; }
+docker exec "$(compose ps -q db)" createdb -U veredas "$upgrade_db"
+while IFS=$'\t' read -r version digest; do
+  upgrade_console doctrine:migrations:execute --up "$version" </dev/null
+done < "$directory/historical-ledger"
+cut -f1 "$directory/historical-ledger" > "$directory/historical-versions"
+upgrade_sql 'SELECT version FROM doctrine_migration_versions' | LC_ALL=C sort |
+  cmp -s "$directory/historical-versions" - || { echo 'Baseline de upgrade nao contem exatamente as tres versoes historicas.' >&2; exit 1; }
+upgrade_sql "INSERT INTO core_user (is_active, created_at, updated_at, full_name, username, email, password, roles) VALUES (true, now(), now(), 'Usuario Upgrade', 'upgrade-fixture', 'upgrade-fixture@example.invalid', 'sintetico', '[]');"
+upgrade_console doctrine:migrations:migrate
+upgrade_console doctrine:schema:validate
+upgrade_sql 'SELECT version FROM doctrine_migration_versions' | LC_ALL=C sort |
+  cmp -s "$directory/fixture-versions" - || { echo 'Upgrade nao instalou o conjunto exato de migrations da imagem.' >&2; exit 1; }
+[[ $(upgrade_sql "SELECT count(*) FROM core_user WHERE username = 'upgrade-fixture'") == 1 ]] || { echo 'Upgrade perdeu dado sintetico do baseline.' >&2; exit 1; }
+docker exec "$(compose ps -q db)" dropdb -U veredas "$upgrade_db"
+echo 'Upgrade direcionado das tres migrations historicas para a imagem candidata: PASS.'
 printf 'image=%s\ndb_volume=%s\nchecklist_volume=%s\nrelease=%s\nledger_sha256=%s\n' "$candidate_id" "$db_volume" "$files_volume" "$release1" "$(sha256sum "$state/migrations-ledger" | awk '{print $1}')" > "$state/current"
 chmod 600 "$state/migrations-ledger" "$state/current"
 wait_url "$origin/health"
@@ -295,7 +344,7 @@ grep -Fq '"gateway_result":"success"' "$directory/receipt-$release2.json"
 grep -Fq '"pwa_result":"manager-deployed"' "$directory/receipt-$release2.json"
 grep -Fq '"manager_image_id":"'$manager2_id'"' "$directory/receipt-$release2.json"
 grep -Fq '"gestor":{"state":"deployed","image_id":"'$manager2_id'"}' "$directory/receipt-$release2.json"
-[[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Publicacao normal alterou migracoes.' >&2; exit 1; }
+assert_fixture_migrations
 wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"
 status=0; publish "$release3" "$bad_id" || status=$?
@@ -303,7 +352,7 @@ status=0; publish "$release3" "$bad_id" || status=$?
 grep -q "image=$normal_id" "$state/current"
 grep -Fxq "manager_image=$manager2_id" "$state/current" || { echo 'Falha na simulacao alterou o Gestor consolidado.' >&2; exit 1; }
 grep -Fxq "PWA_GESTOR_IMAGE=$manager2_id" "$install/homologacao.env" || { echo 'Falha na simulacao alterou o Gestor persistido.' >&2; exit 1; }
-[[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Falha na simulacao alterou migracoes.' >&2; exit 1; }
+assert_fixture_migrations
 wait_url "$origin/health"
 wait_url "$origin/pt_BR/login"
 # A candidata fisica e valida no clone; para exercitar a recuperacao fisica,
@@ -323,7 +372,7 @@ export HOMOLOGACAO_DB_VOLUME=$new_db
 export HOMOLOGACAO_CHECKLIST_VOLUME=$new_files
 db_volume=$new_db
 files_volume=$new_files
-[[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Recuperacao fisica alterou migracoes.' >&2; exit 1; }
+assert_fixture_migrations
 [[ $(db_count "SELECT to_regclass('public.publicacao_probe') IS NOT NULL") == f ]] || { echo 'Tabela da candidata permaneceu apos recuperacao.' >&2; exit 1; }
 [[ $(db_count "SELECT count(*) FROM core_user WHERE username = 'teste-publicacao'") == 1 ]] || { echo 'Recuperacao fisica perdeu dados.' >&2; exit 1; }
 [[ $(docker exec "$(compose ps -q core-web)" cat /app/var/private/driver-checklists/prova.txt) == antes ]] || { echo 'Recuperacao fisica perdeu checklist.' >&2; exit 1; }
@@ -346,7 +395,7 @@ grep -Fq '"manager_image_id":"'$manager2_id'"' "$directory/receipt-$release2.jso
 [[ $(grep '^checklist_volume=' "$state/current" | cut -d= -f2-) == "$new_files" ]] || { echo 'Publicacao subsequente trocou o volume recuperado de checklists.' >&2; exit 1; }
 grep -Fq '"db_volume":"'$new_db'"' "$directory/receipt-$release2.json"
 grep -Fq '"checklist_volume":"'$new_files'"' "$directory/receipt-$release2.json"
-[[ $(db_count 'SELECT count(*) FROM doctrine_migration_versions') == 3 ]] || { echo 'Publicacao subsequente alterou migracoes.' >&2; exit 1; }
+assert_fixture_migrations
 [[ $(db_count "SELECT count(*) FROM core_user WHERE username = 'teste-publicacao'") == 1 ]] || { echo 'Publicacao subsequente perdeu dados.' >&2; exit 1; }
 [[ $(docker exec "$(compose ps -q core-web)" cat /app/var/private/driver-checklists/prova.txt) == antes ]] || { echo 'Publicacao subsequente perdeu checklist.' >&2; exit 1; }
 # Segunda publicacao bem-sucedida consecutiva: Core e Gestor mudam para IDs
@@ -364,6 +413,7 @@ grep -Fq '"manager_image_id":"'$manager5_id'"' "$directory/receipt-$release5.jso
 grep -Fq '"gestor":{"state":"deployed","image_id":"'$manager5_id'"}' "$directory/receipt-$release5.json"
 [[ $(grep '^db_volume=' "$state/current" | cut -d= -f2-) == "$new_db" ]] || { echo 'Publicacao consecutiva trocou o volume recuperado do banco.' >&2; exit 1; }
 [[ $(grep '^checklist_volume=' "$state/current" | cut -d= -f2-) == "$new_files" ]] || { echo 'Publicacao consecutiva trocou o volume recuperado de checklists.' >&2; exit 1; }
+assert_fixture_migrations
 [[ $(db_count "SELECT last_value || ':' || is_called FROM public.core_user_id_seq") == "$initial_sequence_state" ]] || { echo 'Publicacao subsequente nao preservou o estado da sequencia de core_user.' >&2; exit 1; }
 [[ $(db_count "SELECT string_agg(c.relname, ',' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'S'") == "$initial_sequence_inventory" ]] || { echo 'Publicacao subsequente alterou o inventario de sequencias PostgreSQL.' >&2; exit 1; }
 next_user_id=$(db_count "WITH inserted AS (INSERT INTO core_user (is_active, created_at, updated_at, full_name, username, email, password, roles) VALUES (true, now(), now(), 'Usuario Sequencia', 'teste-sequencia', 'sequencia@example.invalid', 'sintetico', '[]') RETURNING id) SELECT id FROM inserted")
