@@ -1,0 +1,79 @@
+name: Trabalho de desenvolvimento
+description: Planejar uma entrega rastreável de Workspace, Core, PWA ou Edge
+title: "[Componente] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A Definition of Done e o gate local são definidos na [política #83](https://github.com/sertaodigitalorg/VEREDAS/issues/83).
+        Pesquise duplicidades antes de abrir a issue e não inclua dados pessoais, segredos ou evidências não sanitizadas.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente
+      options:
+        - Workspace
+        - Core
+        - PWA
+        - Edge
+        - Integração entre componentes
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: Branch proposta
+      description: "Após a numeração, use <tipo>/issue-<numero>-<descricao>."
+      placeholder: "chore/issue-123-padronizar-governanca"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto
+      description: Issue, decisão, incidente ou necessidade que originou o trabalho.
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Comportamento atual
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Escopo e dependências
+      description: Inclua issues duplicadas ou relacionadas, PRs existentes, decisões e fontes afetadas.
+    validations:
+      required: true
+  - type: textarea
+    id: dod
+    attributes:
+      label: Critérios de aceite e DoD
+      description: Inclua testes, documentação, impacto cruzado e publicação conforme aplicável.
+      value: |
+        - [ ] Implementação concluída na branch proposta e PR para `community`.
+        - [ ] Testes unitários e funcionais locais executados no SHA exato ou N/A fundamentado para documentação pura.
+        - [ ] Regressão, integração, segurança, migrações, build, offline e hardware avaliados por impacto.
+        - [ ] Casos positivos e negativos registrados; falha, skip ou não execução não declarados como PASS.
+        - [ ] Documentação técnica/funcional, manuais, ADRs, release notes e conhecimento atualizados ou N/A por classe.
+        - [ ] Impacto cruzado, Acervo/GPT_SOURCE/Source Pack e PENDING_SYNC registrados.
+        - [ ] Comandos, ambiente, resultados, SHA e evidências sanitizadas vinculados.
+        - [ ] Reviews/checks concluídos; issue de Publicação criada ou reutilizada depois do gate, se aplicável.
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Restrições e riscos
+      description: Dados sintéticos, migração, rollback, acesso, privacidade e operações proibidas.
+    validations:
+      required: true

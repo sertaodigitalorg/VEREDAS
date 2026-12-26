@@ -2,7 +2,7 @@
 
 Workspace operacional do VEREDAS, organizado em duas frentes complementares e com governanca compartilhada:
 
-- Plataforma central: `VEREDAS` como Hub, `VEREDAS-Core` com Symfony, Angular admin, PostgreSQL, Redis, MQTT e pgAdmin, e `VEREDAS-PWA` com os canais web/PWA independentes. O produto central deve poder ser instalado e executado sem o Edge.
+- Plataforma central: `VEREDAS` como Hub, `VEREDAS-Core` com Symfony, administração Twig/Bootstrap e PostgreSQL (Redis, MQTT, pgAdmin e IA no ambiente de desenvolvimento), e `VEREDAS-PWA` com os canais web/PWA independentes. O Compose de desenvolvimento inclui aluno, motorista, monitor, paciente e gestor; o perfil de homologação do Hub mantém aluno, motorista, supervisor e gestor. O produto central deve poder ser instalado e executado sem o Edge.
 - Plataforma embarcada: `VEREDAS-Edge`, com `local-api`, MQTT, SQLite embarcado, operacao offline e sincronizacao por APIs, protocolos e contratos versionados. O Edge possui build, instalacao, homologacao, versionamento e distribuicao proprios.
 
 A resolucao `edge-first` do PWA e opcional e deve manter fallback no Core web quando nao houver Edge disponivel.
@@ -59,14 +59,16 @@ Esta documentacao compartilhada cobre o que vale para o ecossistema como um todo
 
 ## Operacao padronizada
 
-O fluxo padrao passa sempre pelo WSL com Docker. Os `docker compose` das tres stacks sao independentes e cada stack possui seu proprio `Makefile`.
+O fluxo padrao passa pelo WSL com Docker Compose. Os `docker compose` das tres stacks sao independentes e cada stack possui seu proprio `Makefile`. A descrição Twig/Angular registra o código observado; a decisão técnica TD-03 continua sujeita à revisão do [gate](docs/technical-decision-gate-mvp-1.0.md).
+
+No Ubuntu do WSL, instale o Make se ainda nao estiver disponivel: `sudo apt-get update && sudo apt-get install make`. Instale e configure Git e Docker com suporte a `docker compose` conforme as instrucoes oficiais. Clone e inicialize os submodulos em um diretorio de sua escolha; prefira fazer o checkout pelo Git no WSL com finais de linha LF, inclusive nos submodulos. Confirme a configuracao de finais de linha existente antes de clonar; nao altere arquivos locais para normaliza-los sem revisar eventuais modificacoes.
 
 ### Makefiles
 
-- raiz: `c:/VEREDAS/Makefile`
-- Core: `c:/VEREDAS/VEREDAS-Core/Makefile`
-- Edge: `c:/VEREDAS/VEREDAS-Edge/Makefile`
-- PWA: `c:/VEREDAS/VEREDAS-PWA/Makefile`
+- raiz: `Makefile`
+- Core: `VEREDAS-Core/Makefile`
+- Edge: `VEREDAS-Edge/Makefile`
+- PWA: `VEREDAS-PWA/Makefile`
 
 ### Alvos principais
 
@@ -87,10 +89,25 @@ Na raiz do workspace:
 
 ## Scripts WSL
 
-Tambem existem wrappers para operacao direta no WSL:
+Os wrappers descobrem o checkout a partir da propria localizacao e operam Core, Edge e PWA. No WSL, a partir da raiz:
 
-- `c:/VEREDAS/scripts/wsl-stacks.ps1`
-- `/mnt/c/VEREDAS/scripts/wsl-stacks.sh`
+```bash
+bash scripts/wsl-stacks.sh status
+```
+
+No PowerShell, a partir da raiz: `.\scripts\wsl-stacks.ps1 status`. Se a politica local bloquear scripts e a politica da organizacao permitir, execute `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\wsl-stacks.ps1 status`; a opcao vale somente para esse processo e nao substitui politicas de grupo. O wrapper usa a distribuicao WSL `Ubuntu`; ajuste-a localmente se necessario. Troque `status` por `up`, `down`, `restart` ou `logs` conforme a necessidade. `up`, `down` e `restart` afetam containers reais: confirme o ambiente e obtenha autorizacao antes de usa-los.
+
+### Referencia SDKA atualizada sem sobrescrever trabalho
+
+Se ja houver um clone de SD-Knowledge com alteracoes ou outra branch em andamento, preserve-o e crie uma referencia separada em um caminho ainda inexistente:
+
+```bash
+git -C "<clone-sdka>" status --short --branch
+git -C "<clone-sdka>" fetch origin main
+git -C "<clone-sdka>" worktree add --detach "<novo-diretorio-sdka>" origin/main
+```
+
+O novo diretorio usa o `origin/main` obtido pelo fetch, sem trocar ou limpar a branch existente. Confira sua revisao com `git -C "<novo-diretorio-sdka>" rev-parse HEAD`. A Skill VEREDAS nao deve ser ativada enquanto seu indice indicar `inactive`.
 
 ## Customizacoes de agente
 

@@ -5,6 +5,11 @@ param(
   [string] $Command = 'up'
 )
 
-$scriptPath = '/mnt/c/VEREDAS/scripts/wsl-stacks.sh'
+$windowsScriptPath = (Join-Path $PSScriptRoot 'wsl-stacks.sh').Replace('\', '/')
+$scriptPath = & wsl.exe -d Ubuntu --exec wslpath -a -u $windowsScriptPath
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
 
-C:\Windows\System32\wsl.exe -d Ubuntu -- bash $scriptPath $Command
+& wsl.exe -d Ubuntu --exec bash $scriptPath $Command
+exit $LASTEXITCODE

@@ -1,5 +1,8 @@
 deploy/core/migrations/20261210-homologacao-portal-gestor.sql text eol=lf
 deploy/core/tests/test-migracao-homologacao.sh text eol=lf
+Makefile text eol=lf
+scripts/wsl-stacks.sh text eol=lf
+.github/skills/veredas-stack-ops/scripts/wsl-stacks.sh text eol=lf
 deploy/core/publicar-homologacao.sh text eol=lf
 deploy/core/tests/test-publicar-homologacao.sh text eol=lf
 deploy/core/*.sh text eol=lf

@@ -125,10 +125,12 @@ identidade operacional do manifesto contra os blobs da candidata. O
 gate é responsabilidade específica do Hub e não exige
 build ou homologação de hardware Edge.
 
-O validador schema 4 ainda não está adotado nas bases protegidas
-`integration` e `main`; portanto, a candidata não pode aprovar a si mesma.
-A adoção deve chegar à base protegida por mudança revisada antes de o gate
-ser exigido para promovê-la. O `pull_request_target` deve continuar
+O validador schema 4 já está adotado em `community` e em `integration`,
+com os mesmos blobs do validador e dos workflows do gate nas duas branches.
+Ele ainda não está adotado em `main`; portanto, a candidata ainda não pode
+aprovar a si mesma para promoção a `main`. A adoção em `main` deve chegar à
+base protegida por mudança revisada antes de o gate ser exigido para
+promovê-la. O `pull_request_target` deve continuar
 executando somente código confiável da base, buscando o head apenas como
 objetos Git para comparação de árvores e gitlinks, sem checkout nem
 execução de código do contribuinte com credenciais privilegiadas.

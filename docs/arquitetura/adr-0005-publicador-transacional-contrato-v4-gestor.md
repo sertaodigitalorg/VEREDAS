@@ -39,17 +39,23 @@ Falha de serialização do recibo após ativação e liberação também não pr
 
 ## Identidade operacional
 
-A identidade operacional continua sendo o SHA-256 determinístico do manifesto de arquivos operacionais instalados, sem secrets, volumes, dados ou estados mutáveis. Para o conjunto corrigido nesta branch, a identidade calculada é:
+A identidade operacional continua sendo o SHA-256 determinístico do manifesto de arquivos operacionais instalados, sem secrets, volumes, dados ou estados mutáveis. Para o conjunto corrigido no PR #128, a identidade calculada foi:
 
 ```text
 sha256:6052c937ed685e749a3d42117ecba082a6a35e2cac187e90331f4cdce4d6fc33
+```
+
+Após a alteração posterior do Gateway no PR #129, a identidade recalculada a partir dos blobs de `community` (`910c3de04b7b194ed2e6687073af3d409df8a61f`) e de `integration` (`e8efd54911caadb5c54aca1a08ac0a1e85c22898`) é:
+
+```text
+sha256:aec2e76f54e9860933b4fb02daa7f6dacd46ef0692c9493e2ab9d4a45c7cdf5c
 ```
 
 Qualquer alteração posterior em arquivo coberto pela identidade exige recalcular manifesto e digest e atualizar este registro e o handoff antes da abertura ou atualização do PR.
 
 ## Gate confiável e adoção
 
-O validador schema 4 existe na candidata em `community`, mas ainda não está adotado nas bases protegidas `integration` e `main`. A candidata não pode aprovar a si mesma.
+O validador schema 4 já está adotado em `community` e em `integration`, com os mesmos blobs do validador e dos workflows do gate nas duas branches. Ele ainda não está adotado em `main`, onde esses arquivos não existem e o publicador permanece na versão anterior ao contrato v4. Portanto, a candidata ainda não pode aprovar a si mesma para promoção a `main`.
 
 A adoção deve ocorrer por mudança revisada que chegue à base protegida antes de o gate ser exigido para promovê-la. O workflow `pull_request_target` deve continuar executando somente código confiável da base, buscando o head apenas como objetos Git para comparação de árvores e gitlinks, sem checkout nem execução de código do contribuinte com credenciais privilegiadas. Somente após propagação controlada, homologação real da candidata corrigida e comprovação do check em PR real deve ser avaliada, com autorização própria, a inclusão em `required_status_checks`. Nenhum Ruleset é alterado por esta decisão.
 

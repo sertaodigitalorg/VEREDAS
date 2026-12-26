@@ -16,7 +16,7 @@ Padronizar a execucao dos testes funcionais do workspace em formato de planilha 
 | ID | Area | Passo | Resultado esperado | Evidencia | Status |
 | --- | --- | --- | --- | --- | --- |
 | GER-01 | Workspace | Clonar os repositorios da frente a validar; usar submodulos apenas para cenario integrado opcional. | Frente central disponivel com `VEREDAS-Core` e `VEREDAS-PWA`, sem exigir `VEREDAS-Edge`; frente embarcada disponivel separadamente quando aplicavel. |  | Pendente |
-| GER-02 | Subida | Subir Core e PWA pelos respectivos Makefiles para a frente central; executar `make up-all` na raiz apenas para validacao integrada opcional. | Produto central sobe e opera sem Edge; cenario integrado, quando executado, sobe sem erro fatal. |  | Pendente |
+| GER-02 | Subida | Subir Core e PWA pelos respectivos Makefiles para a frente central; executar `make up-all` na raiz do checkout apenas para validacao integrada opcional. | Produto central sobe e opera sem Edge; cenario integrado, quando executado, sobe sem erro fatal. |  | Pendente |
 | GER-03 | Health | Validar `http://localhost:8000/health` na frente central e, somente na frente embarcada ou em cenario integrado, `http://localhost:9080/health`. | Endpoint central responde sem Edge; endpoint embarcado responde quando aplicavel. |  | Pendente |
 | GER-04 | Login | Abrir `http://localhost:8000/pt_BR/login`. | Tela de login renderizada sem quebra visual. |  | Pendente |
 | GER-05 | Usuario demo | Entrar com `jane_admin / kitten`. | Login concluido com sessao autenticada no Core. |  | Pendente |

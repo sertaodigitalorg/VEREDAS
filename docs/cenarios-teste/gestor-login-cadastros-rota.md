@@ -14,8 +14,8 @@ Validar a jornada principal do gestor no Core, desde autenticacao ate a criacao 
 
 ## Pre-requisitos de ambiente (WSL)
 
-1. Subir a stack Core no WSL:
-   - `cd /mnt/c/VEREDAS/VEREDAS-Core`
+1. Subir a stack Core no WSL, a partir da raiz do checkout:
+   - `cd VEREDAS-Core`
    - `make up-all`
 2. Confirmar disponibilidade do Core:
    - `http://localhost:8000/health`
