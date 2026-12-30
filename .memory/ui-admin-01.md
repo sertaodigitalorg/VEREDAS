@@ -1,8 +1,8 @@
 # UI-ADMIN-01 — Memória de execução (29/12/2026, America/Fortaleza)
 
 ## Autorização e escopo
-- Responsável pela decisão: Wellington Carvalho. Diretriz inicialmente Admin fluido, ampliada expressamente pelo responsável em 29/12/2026: **Full Width em todo o VEREDAS Core Web, inclusive páginas públicas, login, conta e erros**. A ampliação é documental; A04/A05 permanecem não autorizadas.
-- A01, A02, A03 autorizadas. A04 (implementação) e A05 (testes de software/aceite) **NOT_AUTHORIZED**. Nenhuma alteração funcional, regra de negócio, CSS/Twig/JS, banco, API, RBAC, PWA, Edge, gitlink, CI/CD, merge, deploy ou ambiente.
+- Responsável pela decisão: Wellington Carvalho. Diretriz inicialmente Admin fluido, ampliada expressamente pelo responsável em 29/12/2026: **Full Width em todo o VEREDAS Core Web, inclusive páginas públicas, login, conta e erros**. A ampliação do escopo foi inicialmente documental; a continuidade A03.1/A03.2/A04/A05 foi autorizada na mesma data.
+- A01, A02, A03, A03.1, A03.2, A04 (implementação de UI) e A05 (testes) autorizadas. Não autorizados: alterações de negócio, RBAC, banco/API, PWA, Edge, gitlink, CI/CD, merges, promoções ou deploy. A05 de homologação condicionado à autorização de publicação/implantação.
 - Registro de trabalho [VEREDAS#168](https://github.com/sertaodigitalorg/VEREDAS/issues/168). Backlog único #83; issue de publicação futura #45. Não confundir atividade macro com issue de publicação.
 
 ## Baseline e referências
@@ -50,5 +50,13 @@ Snapshot parcial local de arquivos das revisões imutáveis (não checkout integ
 ## Impacto cruzado / PENDING_SYNC
 Core: arquitetura visual proposta, sem execução. Hub: memória/backlog, sem alterar composição. PWA/Edge: sem impacto técnico direto; independência preservada. Infra, APIs, schema e dados: N/A. Documentação funcional/manuais: atualizar após implementação/aceite. Instalação/operação/manutenção/nota release de software N/A na fase documental. Acervo, GPT_SOURCE e Source Pack: ACCESS_UNKNOWN/PENDING_SYNC; fonte ADR e #168 após revisão, destino MASTER funcional/derivados, responsáveis Guardiões Digitais/mantenedor do Acervo (a designar). Handoff: reconciliar diretriz visual aprovada, não afirmar telas disponíveis; atualizar manual só após evidência e autorização; links/versões de sincronização obrigatórios. Não ativar Skill nem alterar SDKA.
 
-## Estado
+## Estado histórico anterior à continuidade
 A01 PASS (inventário e deduplicação); A02 PASS (auditoria estática e causa de código; sem browser); A03 PARTIAL (documentação/backlog revisados para Full Width global e PRs documentais, revisão/gate Core pendentes; status nativo Backlog confirmado anteriormente para #168–175); A04 NOT_AUTHORIZED; A05 NOT_AUTHORIZED. Próximo gate: resolver/conciliar testes de governança separadamente, revisar ADR e PRs, obter autorização específica A04 e depois A05. Nenhum fechamento de issue ou promoção automática.
+
+## Continuidade autorizada — A03.1 / A03.2 / A04 / A05
+- A03.1: [Core PR #84](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/84), head `21c1f2bcedfcb56db576eb878d7fc9c0ea267272`. Somente teste Python; reproduzidos 3 ERROR/StopIteration no snapshot imutável, correção executa o script externo real com API mockada, 3/3 PASS. CI separada falha na CNH antiga; sem alteração de workflow ou políticas.
+- A03.2: [Core PR #85](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/85), head `8ffca8311db3d0db1712bb96edd776d96ca20380`. Apenas teste CNH com instante/fuso operacional explícitos, validade no dia local e no dia anterior. PHP/Twig, migração PostgreSQL 16 e PHPUnit [CI PASS: 226 testes, 2340 asserções](https://github.com/sertaodigitalorg/VEREDAS-Core/actions/runs/52665527151/job/162984052047); sem alteração na regra de vencimento. Local PHPUnit NOT RUN.
+- A04: [Core PR #86](https://github.com/sertaodigitalorg/VEREDAS-Core/pull/86), head `39fd2a5d72864f6773fd62f7214c71cafa31286c`. Candidata inicial #169, diff de cinco arquivos confirmado contra base e conteúdo remoto: Twig base/admin, app.scss, DefaultControllerTest e HubControllerTest. Shell fluido e reserva lateral somente se conteúdo; preservação ESI e painéis explícitos. Pendentes review/CI, #170/#171/#172/#173/#177 e validação de UX/responsividade. Nenhum merge.
+- A05: autorizada. NOT RUN de teste runtime/visual local: ambiente atual sem PHP, Composer, PostgreSQL, Docker e sem checkout integral (falha TLS no Git); não confundir a CI com gate local. #174 e #175 dependem da candidata exata e gates. HML/publicação exigem autorização separada.
+- Progresso conservador: 2/11 subtarefas UI-01.01–11 integralmente concluídas (18%); #169 em andamento, #168/UI-01.09 documentação em revisão, outros itens aguardam dependências. Atualizar percentual, critério e SHAs a cada entrega.
+- Consolidar apenas em `community` após revisão e autorização; verificar coexistência UI-NAV-01/UI-CARDS-01 e RBAC. Não fechar issues. PENDING_SYNC Acervo/GPT_SOURCE/Source Pack.
