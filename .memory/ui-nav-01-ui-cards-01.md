@@ -1,5 +1,5 @@
 # UI-NAV-01 e UI-CARDS-01 — Memória de continuidade
-Data: 29/12/2026 | Produto: VEREDAS Core Admin | Registro de planejamento autorizado, sem alteração executável.
+Data: 01/01/2027 | Produto: VEREDAS Core Admin | UI-NAV-01 implementada em PR em rascunho; UI-CARDS-01 somente em backlog, sem implementação.
 
 ## 1. Autorizações e decisões
 - A01 auditoria de duplicidade; A02 complementar UI-NAV-01; A03 complementar UI-CARDS-01 em backlog; A04 memória; A05 prompt único para Codex. A06 implementação dos cards não autorizada.
@@ -85,3 +85,50 @@ Teste local não implica homologação; GATE-01 teste integrado e GATE-02 HTTPS 
 ## 6. Handoff técnico único
 Repositório de implementação VEREDAS-Core. O trabalho deve partir de community limpa e atual depois de ler AGENTS, README, SDKA, MASTER funcional e #88/#89/#17/#118/#136/#168/#138. Preservar mudanças alheias e candidata #164. Revalidar deduplicação, aproveitar o que existe. Se execução de código for autorizada na sessão com Codex, somente UI-NAV-01 em branch proposta `fix/issue-88-ui-nav-01` (não criada nesta etapa), PR para community após gate local conforme #83, título com número e título real da issue, corpo Issues e Refs qualificados. Guardas e concessões jamais alterados para ampliar acesso; necessidade de autorização adicional = bloquear e relatar. Não alterar cards, CRUD, roles, escopos institucionais, PWA/Edge, banco, infraestrutura, workflows, gitlinks, produção ou homologação sem autorização própria. Não fazer merge ou promoção; não fechar #88/#89 automaticamente.
 Entregáveis: inventário e matriz, diff restrito, testes positivos/negativos, comando/ambiente/contagem/SHA, evidências sanitizadas, riscos/bloqueios, percentuais e atualização desta memória no Hub por processo versionado. Documentação de produto e Acervo após validação, PENDING_SYNC enquanto não conciliados. GitHub Native First/Free; community → integration → main; Guardiões Digitais/proteções vigentes. PR em rascunho se houver bloqueio e autorização de abertura. Adoção institucional e alterações em produção não são autorizadas neste recorte.
+
+## 7. Execução da UI-NAV-01 — atualização em 01/01/2027
+
+### Decisão de autorização
+
+- A liberação de módulos será dinâmica por concessão ativa vinculada à organização, sem regra específica por nome, e-mail ou cargo.
+- Inicialmente, a Secretaria de Saúde de Marizópolis deverá receber a concessão do módulo Saúde em sua organização; o administrador do sistema mantém acesso integral. Educação e outros municípios usarão o mesmo mecanismo conforme sua estrutura.
+- Nenhuma conta real foi modificada nesta execução. O provisionamento efetivo da concessão inicial permanece pendente de execução autorizada no ambiente correspondente.
+- A concessão definida é ação `module_access`, recurso `module`, módulo `health` ou `education`, vinculada a organização ativa, com vigência e revogação respeitadas. Concessões são avaliadas individualmente e nunca combinadas para ampliar acesso.
+- A filtragem fina dos registros por órgão continua dependente da issue #17 e não deve ser presumida a partir da exibição do menu.
+
+### Implementação
+
+- Repositório técnico: `sertaodigitalorg/VEREDAS-Core`.
+- Branch: `fix/issue-88-ui-nav-01`, criada a partir de `community` em `ec981eb6a60dd01e74d43afa7c882af9c05d5783`.
+- Commit candidato: `49ea134c135aea41f1392c4cdce2d2fb567dc6f7`.
+- PR em rascunho para `community`: https://github.com/sertaodigitalorg/VEREDAS-Core/pull/90
+- Menu administrativo unificado na ordem de referência, filtrado pelas permissões efetivas. O menu legado Gestor foi removido da navegação principal, preservando Painel do Gestor, Gestores, Supervisores, Motoristas, Veículos e solicitações nos destinos permitidos.
+- Resolução dinâmica de módulos: nenhum autorizado oculta o item; um autorizado exibe diretamente Saúde ou Educação; dois ou mais exibem o dropdown Módulos somente com os concedidos.
+- A mesma autorização é aplicada no backend aos hubs e cadastros de Saúde e Educação, sem conceder `ROLE_ADMIN` aos gestores. Comunicados e IA permanecem restritos a administradores.
+- Arquivos alterados ou criados: `README.md`, `docs/modulos/administracao.md`, `RegistryController.php`, `ModuleAccessResolver.php`, `AppExtension.php`, `admin/layout.html.twig`, `admin/_modules_menu.html.twig`, `ModuleNavigationTest.php`, `BlogPublicContentTest.php` e `AppExtensionTest.php`.
+- A alteração local preexistente em `apps/core-web/config/reference.php` foi preservada e mantida fora do commit e do PR.
+
+### Testes e evidências
+
+- Nova matriz `ModuleNavigationTest`: 8 testes e 50 asserções aprovados, cobrindo administrador, gestor somente Saúde, gestor somente Educação, gestor com ambos os módulos, gestor sem módulos, concessão revogada, usuário final e visitante, incluindo menu, acesso direto por URL e isolamento entre módulos.
+- Suíte PHPUnit completa local em PostgreSQL de testes isolado: 238 testes e 2.446 asserções, sem falhas; 4 testes de `AddUserCommandTest` foram ignorados no Windows por ausência de `stty`, sem relação com o menu, e não foram contabilizados como PASS local.
+- Lint Twig: 68 arquivos válidos. Sintaxe PHP validada nos arquivos alterados ou criados.
+- CI do PR #90 aprovada no SHA `49ea134c135aea41f1392c4cdce2d2fb567dc6f7`: PHP Lint, Twig Lint e PHPUnit; Migrações Doctrine em PostgreSQL 16; Origem e autoria da promoção; e Issues vinculadas.
+- Evidência visual sanitizada desktop/mobile ainda não foi anexada; portanto, não declarar aceite visual completo apenas com os testes automatizados.
+
+### Progresso e gates
+
+| ID | Peso | Estado |
+|---|---:|---|
+| NAV-A01 | 10% | DONE |
+| NAV-A02 | 15% | DONE |
+| NAV-A03 | 25% | DONE |
+| NAV-A04 | 20% | DONE |
+| NAV-A05 | 20% | DONE |
+| NAV-A06 | 10% | EM EXECUÇÃO |
+
+- Progresso acumulado da UI-NAV-01: 90%.
+- UI-CARDS-01: 0% de implementação, sem subtarefas iniciadas.
+- GATE-01: testes automatizados e CI aprovados no SHA candidato; fechamento documental ainda depende desta memória, da atualização do PR com o resultado da CI e da evidência visual sanitizada.
+- GATE-02: pendente de autorização específica e implantação da candidata exata.
+- Issues #88 e #89 permanecem abertas. Sem merge, promoção, deploy ou alteração em homologação e produção.
