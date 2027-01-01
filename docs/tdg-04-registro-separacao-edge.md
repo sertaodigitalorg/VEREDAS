@@ -105,7 +105,7 @@ Atualizações locais preparadas ou a preparar nesta etapa, sem publicação rem
 - docs/operacao.md: operação central, embarcada e integrada opcional.
 - docs/governanca-publicacao.md: distribuição central e embarcada independentes, preservando a modificação local pré-existente sobre MQ-10.
 - docs/cenarios-teste.md e matrizes: separar cenários centrais, embarcados e integrados.
-- Handoff local .memory/handoff-chats.md: registrar evidências e PENDING_SYNC.
+- Registrar evidências sanitizadas e PENDING_SYNC na issue de trabalho. Para notas locais, consultar [MEMORY.md](../MEMORY.md).
 
 Destinos institucionais a atualizar após aprovação, sem escrita remota nesta etapa:
 
@@ -274,4 +274,4 @@ Riscos residuais: contaminar o lote #85 se a worktree documental não permanecer
 
 ## 16. Próxima ação recomendada
 
-Commitar separadamente esta formalização GOV-04, publicar a branch documental, abrir o PR para `community`, atualizar as issues #45 e #6 sem duplicidade, reconciliar o Core somente em leitura, preparar a worktree local isolada do Edge para o piloto TDG-04.02, executar os testes locais, consolidar evidências e atualizar `.memory/handoff-chats.md`. Manter PENDING_SYNC até confirmação do merge documental e aguardar nova autorização antes de merge, promoção, publicação remota do piloto ou modificação de proteções.
+Commitar separadamente esta formalização GOV-04, publicar a branch documental, abrir o PR para `community`, atualizar as issues #45 e #6 sem duplicidade, reconciliar o Core somente em leitura, preparar a worktree local isolada do Edge para o piloto TDG-04.02, executar os testes locais, consolidar evidências e registrar a passagem de contexto conforme [MEMORY.md](../MEMORY.md). Manter PENDING_SYNC até confirmação do merge documental e aguardar nova autorização antes de merge, promoção, publicação remota do piloto ou modificação de proteções.
