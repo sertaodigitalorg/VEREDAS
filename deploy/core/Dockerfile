@@ -19,7 +19,7 @@ RUN chmod -R a+rX,go-w /app
 RUN test ! -e .env && test ! -e .git && test ! -e data \
     && test ! -d tests && test ! -f src/DataFixtures/AppFixtures.php \
     && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --prefer-dist --no-scripts --optimize-autoloader \
-    && APP_ENV=prod APP_DEBUG=0 APP_SECRET=build-only php bin/console importmap:install \
+    && (for attempt in 1 2 3; do APP_ENV=prod APP_DEBUG=0 APP_SECRET=build-only php bin/console importmap:install && break; [ "$attempt" -lt 3 ] || exit 1; sleep $((attempt * 3)); done) \
     && APP_ENV=prod APP_DEBUG=0 APP_SECRET=build-only php bin/console sass:build \
     && APP_ENV=prod APP_DEBUG=0 APP_SECRET=build-only php bin/console asset-map:compile \
     && rm -rf var/cache \
