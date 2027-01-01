@@ -9,6 +9,8 @@
 
 ## Escopo local
 
+Antes de consultar ou atualizar a memória de desenvolvimento, leia [MEMORY.md](MEMORY.md). Mantenha o conteúdo de `.memory/` exclusivamente local.
+
 Workspace: preserve submódulos; leia .github/copilot-instructions.md e Skills veredas-stack-ops e veredas-sync-diagnostics quando pertinentes. Use Makefile raiz para operações integradas; não altere ponteiros de submódulos sem revisão.
 
 ## Fluxo de trabalho
