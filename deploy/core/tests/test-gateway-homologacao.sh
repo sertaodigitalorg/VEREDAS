@@ -20,7 +20,7 @@ cleanup() {
         echo 'Falha ao remover rede temporária.' >&2
         result=1
     fi
-    rm -f -- "$directory/open" "$directory/core.conf"
+    rm -f -- "$directory/open" "$directory/core.conf" "$directory/headers"
     rmdir -- "$directory"
     trap - EXIT
     exit "$result"
@@ -33,13 +33,20 @@ server {
     listen 80;
     location = /health { return 200 '{"status":"ok"}'; }
     location = /pt_BR/login { return 200 'login'; }
-    location = /main-test.js { return 200 'manager-bundle'; }
+    location = /main-test.js { default_type application/javascript; return 200 "/* $host */"; }
+    location = /assets/site.css { default_type text/css; return 200 "/* $host $arg_v */"; }
+    location = /manifest.webmanifest { default_type application/manifest+json; return 200 '{"name":"$host"}'; }
     location / { return 200 'core'; }
 }
 NGINX
 
 network=$(docker network create "veredas-gateway-test-$$-$RANDOM")
-core=$(docker run --pull never --rm -d --network "$network" --network-alias core-web --network-alias veredas-pwa-gestor \
+channels=(aluno motorista supervisor gestor)
+aliases=()
+for channel in "${channels[@]}"; do
+    aliases+=(--network-alias "veredas-pwa-$channel")
+done
+core=$(docker run --pull never --rm -d --network "$network" --network-alias core-web "${aliases[@]}" \
     --mount "type=bind,source=$directory/core.conf,destination=/etc/nginx/conf.d/default.conf,readonly" "$image")
 gateway=$(docker run --pull never --rm -d --network "$network" \
     --mount "type=bind,source=$root/deploy/core/gateway-homologacao.conf,destination=/etc/nginx/conf.d/default.conf,readonly" \
@@ -69,8 +76,24 @@ if [[ $ready != true ]]; then
     exit 1
 fi
 
-check 80 /health 503
-check 80 /canais/gestor/main-test.js 503
+check_resource() {
+    local path=$1 mime=$2 expected=$3 response
+    response=$(docker exec "$gateway" wget -S -O - "http://127.0.0.1$path" 2>"$directory/headers")
+    if ! grep -Fqi "Content-Type: $mime" "$directory/headers" || [[ $response != "$expected" ]]; then
+        echo "Conteúdo ou MIME incorreto em $path (esperado $mime)." >&2
+        return 1
+    fi
+}
+
+check_closed() {
+    local channel
+    check 80 /health 503
+    for channel in "${channels[@]}"; do
+        check 80 "/canais/$channel/main-test.js" 503
+    done
+}
+
+check_closed
 check 8081 /health 200
 check 8081 /pt_BR/login 200
 check 8081 /qualquer 404
@@ -82,10 +105,15 @@ if [[ $status != 403 ]]; then
 fi
 printf 'open\n' > "$directory/open"
 check 80 /health 200
-bundle=$(docker exec "$gateway" wget -q -O - http://127.0.0.1/canais/gestor/main-test.js)
-[[ $bundle == manager-bundle ]] || { echo 'O gateway perdeu o caminho do JS do Gestor.' >&2; exit 1; }
+for channel in "${channels[@]}"; do
+    prefix="/canais/$channel"
+    host="veredas-pwa-$channel"
+    check_resource "$prefix/main-test.js" application/javascript "/* $host */"
+    check_resource "$prefix/assets/site.css?v=42" text/css "/* $host 42 */"
+    check_resource "$prefix/manifest.webmanifest" application/manifest+json "{\"name\":\"$host\"}"
+done
 rm -- "$directory/open"
-check 80 /health 503
+check_closed
 docker restart "$gateway" > /dev/null
-check 80 /health 503
+check_closed
 echo 'Bloqueio persistente e sondas privadas do gateway verificados.'
