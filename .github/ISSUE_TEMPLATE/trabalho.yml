@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         A Definition of Done e o gate local são definidos na [política #83](https://github.com/sertaodigitalorg/VEREDAS/issues/83).
-        Pesquise duplicidades antes de abrir a issue e não inclua dados pessoais, segredos ou evidências não sanitizadas.
+        Registre ou reutilize a issue no repositório VEREDAS (Hub), inclusive para Core/PWA/Edge; selecione a label do componente e o status real do painel. Pesquise duplicidades antes de abrir a issue e não inclua dados pessoais, segredos ou evidências não sanitizadas.
   - type: dropdown
     id: component
     attributes:
